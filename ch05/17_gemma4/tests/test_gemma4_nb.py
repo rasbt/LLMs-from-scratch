@@ -193,6 +193,43 @@ def test_gemma4_generation_helper_runs(dummy_cfg_base, dummy_input, import_noteb
         assert 0 <= int(token.item()) < dummy_cfg_base["vocab_size"]
 
 
+@pytest.mark.parametrize("nb_name", ["standalone-gemma4.ipynb", "standalone-gemma4-plus-kvcache.ipynb"])
+def test_gemma4_chat_template_uses_turn_start_token(tmp_path, nb_name):
+    tokenizers = pytest.importorskip("tokenizers")
+
+    # Tiny stand-in for the Gemma 4 tokenizer.json with the same special-token ids
+    specials = ["<pad>", "<eos>", "<bos>", "<|turn>", "<turn|>"]
+    ids = {"<pad>": 0, "<eos>": 1, "<bos>": 2, "<|turn>": 105, "<turn|>": 106}
+    vocab = {**ids, "[UNK]": 3, "user": 4, "model": 5, "Hi": 6, "Hello": 7, "\n": 8}
+    tok = tokenizers.Tokenizer(tokenizers.models.WordLevel(vocab, unk_token="[UNK]"))
+    tok.pre_tokenizer = tokenizers.pre_tokenizers.Split("\n", behavior="isolated")
+    tok.add_special_tokens(specials)
+    tok_path = tmp_path / "tokenizer.json"
+    tok.save(str(tok_path))
+
+    nb_dir = Path(__file__).resolve().parents[1]
+    mod = import_definitions_from_notebook(nb_dir, nb_name)
+    tokenizer = mod.GemmaTokenizer(str(tok_path))
+
+    messages = [
+        {"role": "user", "content": "Hi"},
+        {"role": "assistant", "content": "Hello"},
+        {"role": "user", "content": "Hi"},
+    ]
+    text = tokenizer.apply_chat_template(messages, add_generation_prompt=True)
+    # Matches the official Gemma 4 chat template: turns open with <|turn> and close with <turn|>
+    assert text == (
+        "<bos><|turn>user\nHi<turn|>\n"
+        "<|turn>model\nHello<turn|>\n"
+        "<|turn>user\nHi<turn|>\n"
+        "<|turn>model\n"
+    )
+
+    token_ids = tokenizer.apply_chat_template(messages[:1], tokenize=True, add_generation_prompt=True)
+    assert token_ids == [2, 105, 4, 8, 6, 106, 8, 105, 5, 8]
+    assert tokenizer.turn_token_id == 106
+
+
 @torch.inference_mode()
 def test_gemma4_equivalence_with_transformers(import_notebook_defs):
     with gemma4_transformers_module() as transformers:

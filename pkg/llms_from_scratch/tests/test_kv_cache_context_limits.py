@@ -89,3 +89,29 @@ def test_large_generation_budget_can_stop_early_at_eos(model_setup):
     prompt = torch.tensor([[1, 2]], device=model.tok_emb.weight.device)
     output = list(generate_text_simple_stream(model, prompt, max_new_tokens=16, eos_token_id=0))
     assert output == []
+
+
+@pytest.mark.parametrize("model_setup", ["gpt2", "llama3", "qwen3", "qwen3_moe"], indirect=True)
+def test_stream_preserves_grad_mode_between_tokens(model_setup):
+    model, _ = model_setup
+    prompt = torch.tensor([[1, 2]], device=model.tok_emb.weight.device)
+    forward_grad_modes = []
+
+    def record_grad_mode(*_args):
+        forward_grad_modes.append(torch.is_grad_enabled())
+
+    with torch.enable_grad(), model.register_forward_pre_hook(record_grad_mode):
+        stream = generate_text_simple_stream(model, prompt, max_new_tokens=2)
+        try:
+            next(stream)
+            assert torch.is_grad_enabled()
+            x = torch.tensor(2.0, requires_grad=True)
+            x.square().backward()
+            assert x.grad.item() == 4.0
+
+            next(stream)
+            assert torch.is_grad_enabled()
+        finally:
+            stream.close()
+
+    assert forward_grad_modes == [False, False]

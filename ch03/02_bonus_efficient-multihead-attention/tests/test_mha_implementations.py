@@ -63,6 +63,19 @@ def test_mha_einsum_matches_ch03(d_in, d_out, batch, seq_len, num_heads, seed, i
     assert torch.allclose(out_linear, out_einsum, atol=1e-5)
 
 
+@pytest.mark.parametrize("d_in,d_out", [(6, 12), (12, 6)])
+def test_combined_qkv_uses_output_width_when_combining_heads(d_in, d_out, import_notebook_defs):
+    x = torch.randn(2, 4, d_in)
+    model = import_notebook_defs.MultiHeadAttentionCombinedQKV(
+        d_in=d_in,
+        d_out=d_out,
+        num_heads=3,
+        context_length=4,
+    ).eval()
+
+    assert model(x).shape == (2, 4, d_out)
+
+
 def test_sdpa_without_flash_does_not_attend_to_future_tokens(import_notebook_defs):
     torch.manual_seed(123)
 

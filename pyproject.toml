@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "llms-from-scratch"
-version = "1.0.18"
+version = "2.0.0.dev0"
 description = "Implement a ChatGPT-like LLM in PyTorch from scratch, step by step"
 readme = "README.md"
 requires-python = ">=3.10,<3.16"
@@ -52,7 +52,7 @@ bonus = [
     "chainlit>=1.2.0",
     "huggingface_hub>=0.34.4",
     "ipywidgets>=8.1.2",
-    "llms_from_scratch>=1.0.18",
+    "llms-from-scratch>=2.0.0.dev0",
     "openai>=1.30.3",
     "safetensors>=0.6.2",
     "scikit-learn>=1.3.1",

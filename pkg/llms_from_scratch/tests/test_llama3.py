@@ -23,6 +23,8 @@ from llms_from_scratch.kv_cache.generate import generate_text_simple as generate
 import base64
 import importlib
 import os
+import platform
+from packaging.version import Version
 import pytest
 import tiktoken
 import torch
@@ -245,10 +247,22 @@ def test_model_variants(ModelClass, generate_fn, llama3_weights_path):
         context_size=LLAMA32_CONFIG_1B["context_length"]
     )
     print("Encoded output text:", out)
-    expect = torch.tensor([
-        [43, 2543, 292, 4483, 100383, 8113, 76873, 42175, 72641]
-    ])
-    assert torch.equal(expect, out)
+
+    # PyTorch 2.12 changed CPU bf16 normal/uniform sampling, changing seeded weights.
+    # https://github.com/pytorch/pytorch/pull/175988
+    if Version(torch.__version__).release < (2, 12):
+        expected_new_tokens = [[100383, 8113, 76873, 42175, 72641]]
+    else:
+        expected_new_tokens = [[115452, 56466, 111879, 80657, 109544]]
+
+    expected_outputs = [
+        torch.tensor([[43, 2543, 292, 4483] + tokens])
+        for tokens in expected_new_tokens
+    ]
+    assert any(torch.equal(expect, out) for expect in expected_outputs), (
+        f"Unexpected tokens with PyTorch {torch.__version__} on {platform.system()} {platform.machine()}: "
+        f"{out.tolist()}"
+    )
 
 
 def test_rmsnorm_equivalence():

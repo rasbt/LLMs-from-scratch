@@ -3,7 +3,7 @@
 ### Main Chapter Code
 
 - [ch04.ipynb](ch04.ipynb) contains all the code as it appears in the chapter
-- [previous_chapters.py](previous_chapters.py) is a Python module that contains the `MultiHeadAttention` module from the previous chapter, which we import in [ch04.ipynb](ch04.ipynb) to create the GPT model
+- The notebooks import earlier code from the `llms_from_scratch` package. To install the package from this checkout, run `python -m pip install -e .` from the repository root.
 
 ### Optional Code
 

@@ -145,10 +145,13 @@ class GELU(nn.Module):
 class FeedForward(nn.Module):
     def __init__(self, cfg):
         super().__init__()
+        emb_dim = cfg["emb_dim"]
+        hidden_dim = 4 * emb_dim
+
         self.layers = nn.Sequential(
-            nn.Linear(cfg["emb_dim"], 4 * cfg["emb_dim"]),
+            nn.Linear(emb_dim, hidden_dim),
             GELU(),
-            nn.Linear(4 * cfg["emb_dim"], cfg["emb_dim"]),
+            nn.Linear(hidden_dim, emb_dim),
         )
 
     def forward(self, x):

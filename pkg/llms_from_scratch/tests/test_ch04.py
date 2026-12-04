@@ -3,7 +3,8 @@
 #   - https://www.manning.com/books/build-a-large-language-model-from-scratch
 # Code: https://github.com/rasbt/LLMs-from-scratch
 
-from llms_from_scratch.ch04 import GPTModel, GPTModelFast
+from llms_from_scratch.ch04 import FeedForward, FeedForwardFast, GPTModel, GPTModelFast
+from llms_from_scratch.kv_cache.gpt2 import FeedForward as FeedForwardKV
 from llms_from_scratch.kv_cache.gpt2 import GPTModel as GPTModelKV
 from llms_from_scratch.ch04 import generate_text_simple
 from llms_from_scratch.kv_cache.generate import generate_text_simple as generate_text_simple_cached
@@ -22,6 +23,17 @@ GPT_CONFIG_124M = {
     "drop_rate": 0.1,        # Dropout rate
     "qkv_bias": False        # Query-Key-Value bias
 }
+
+
+@pytest.mark.parametrize("layer_class", [FeedForward, FeedForwardFast, FeedForwardKV])
+def test_feed_forward_expansion_preserves_output_width(layer_class):
+    cfg = {"emb_dim": 8}
+    assert layer_class(cfg).layers[0].out_features == 32
+
+    layer = layer_class(cfg, expansion_factor=2)
+    assert layer.layers[0].out_features == 16
+    x = torch.zeros(2, 3, 8)
+    assert layer(x).shape == x.shape
 
 
 @pytest.mark.parametrize("ModelClass", [GPTModel, GPTModelFast, GPTModelKV])

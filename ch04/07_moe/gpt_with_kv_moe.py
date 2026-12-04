@@ -240,7 +240,7 @@ class TransformerBlock(nn.Module):
         self.ff = MoEFeedForward(cfg) if cfg["num_experts"] > 0 else FeedForward(cfg)
         self.norm1 = LayerNorm(cfg["emb_dim"])
         self.norm2 = LayerNorm(cfg["emb_dim"])
-        self.drop_shortcut = nn.Dropout(cfg["drop_rate"])
+        self.drop_resid = nn.Dropout(cfg["drop_rate"])
 
     def forward(self, x, use_cache=False):
         # Shortcut connection for attention block
@@ -253,7 +253,7 @@ class TransformerBlock(nn.Module):
         x = self.att(x, use_cache=use_cache)
         ####################################################
 
-        x = self.drop_shortcut(x)
+        x = self.drop_resid(x)
         x = x + shortcut  # Add the original input back
 
         # Shortcut connection for feed-forward block
@@ -271,7 +271,7 @@ class TransformerBlock(nn.Module):
             peak_mem = torch.cuda.max_memory_allocated()
             MOE_FF_MEM_BYTES.append(peak_mem - base_mem)
         MOE_FF_TIME_MS.append((time.perf_counter() - start) * 1000.0)
-        x = self.drop_shortcut(x)
+        x = self.drop_resid(x)
         x = x + shortcut  # Add the original input back
 
         return x

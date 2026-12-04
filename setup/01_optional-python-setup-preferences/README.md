@@ -227,7 +227,7 @@ jupyter lab
 
 
 
-This section guides you through the Python setup and package installation procedure using [`conda`](https://www.google.com/search?client=safari&rls=en&q=conda&ie=UTF-8&oe=UTF-8) via [miniforge](https://github.com/conda-forge/miniforge).
+This section guides you through the Python setup and package installation procedure using [`conda`](https://anaconda.org/anaconda/conda) via [miniforge](https://github.com/conda-forge/miniforge).
 
 In this tutorial, I am using a computer running macOS, but this workflow is similar for Linux machines and may work for other operating systems as well.
 

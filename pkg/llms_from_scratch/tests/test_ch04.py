@@ -3,9 +3,10 @@
 #   - https://www.manning.com/books/build-a-large-language-model-from-scratch
 # Code: https://github.com/rasbt/LLMs-from-scratch
 
-from llms_from_scratch.ch04 import FeedForward, FeedForwardFast, GPTModel, GPTModelFast
+from llms_from_scratch.ch04 import FeedForward, FeedForwardFast, GPTModel, GPTModelFast, LayerNorm
 from llms_from_scratch.kv_cache.gpt2 import FeedForward as FeedForwardKV
 from llms_from_scratch.kv_cache.gpt2 import GPTModel as GPTModelKV
+from llms_from_scratch.kv_cache.gpt2 import LayerNorm as LayerNormKV
 from llms_from_scratch.ch04 import generate_text_simple
 from llms_from_scratch.kv_cache.generate import generate_text_simple as generate_text_simple_cached
 
@@ -23,6 +24,13 @@ GPT_CONFIG_124M = {
     "drop_rate": 0.1,        # Dropout rate
     "qkv_bias": False        # Query-Key-Value bias
 }
+
+
+@pytest.mark.parametrize("layer_class", [LayerNorm, LayerNormKV])
+def test_layer_norm_uses_configured_eps(layer_class):
+    x = torch.tensor([[0.0, 0.002], [2.0, 2.0]])
+    torch.testing.assert_close(layer_class(2)(x), torch.nn.LayerNorm(2)(x))
+    torch.testing.assert_close(layer_class(2, eps=1e-3)(x), torch.nn.LayerNorm(2, eps=1e-3)(x))
 
 
 @pytest.mark.parametrize("layer_class", [FeedForward, FeedForwardFast, FeedForwardKV])

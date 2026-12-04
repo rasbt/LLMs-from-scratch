@@ -168,19 +168,19 @@ class TransformerBlock(nn.Module):
         self.drop_resid = nn.Dropout(cfg["drop_rate"])
 
     def forward(self, x):
-        # Shortcut connection for attention block
+        # Save the block input before norm1
         shortcut = x
         x = self.norm1(x)
         x = self.att(x)   # Shape [batch_size, num_tokens, emb_size]
         x = self.drop_resid(x)  # Apply dropout to the attention output
-        x = x + shortcut  # Add the original input back
+        x = x + shortcut  # Add the saved block input
 
-        # Shortcut connection for feed-forward block
+        # Save the result of the first addition before norm2
         shortcut = x
         x = self.norm2(x)
         x = self.ff(x)
         x = self.drop_resid(x)
-        x = x + shortcut  # Add the original input back
+        x = x + shortcut  # Add the first sum to the feed-forward output after dropout
 
         return x
 
@@ -211,19 +211,18 @@ class GPTModel(nn.Module):
 
 
 def generate_text_simple(model, idx, max_new_tokens, context_size):
-    # idx is (B, T) array of indices in the current context
+    # idx has shape (B, T) and holds the prompt plus any generated tokens
     for _ in range(max_new_tokens):
 
-        # Crop current context if it exceeds the supported context size
-        # E.g., if LLM supports only 5 tokens, and the context size is 10
-        # then only the last 5 tokens are used as context
+        # With 10 tokens in idx and a context_size of 5, idx_cond holds
+        # the last 5. After we append the next token, idx holds all 11.
         idx_cond = idx[:, -context_size:]
 
         # Get the predictions
         with torch.no_grad():
             logits = model(idx_cond)
 
-        # Focus only on the last time step
+        # The last row scores possible continuations of the input to this call
         # (batch, n_token, vocab_size) becomes (batch, vocab_size)
         logits = logits[:, -1, :]
 

@@ -33,7 +33,7 @@
 - [12_gemma3](12_gemma3) A from-scratch implementation of Gemma 3 270M and alternative with KV cache, including code to load the pretrained weights
 - [13_olmo3](13_olmo3) A from-scratch implementation of Olmo 3 7B and 32B (Base, Instruct, and Think variants) and alternative with KV cache, including code to load the pretrained weights
 - [15_tiny-aya](15_tiny-aya) A from-scratch implementation of Cohere's Tiny Aya 3.35B
-- [16_qwen3.5](16_qwen3.5) A from-scratch implementation of Qwen3.5 0.8B, which mixes linear-attention and full-attention layers
+- [16_qwen3.5](16_qwen3.5) A from-scratch style implementation of Qwen3.5 0.8B, which mixes linear-attention and full-attention layers
 - [17_gemma4](17_gemma4) A from-scratch implementation of the E2B and E4B dense variants of Gemma 4
 
 &nbsp;

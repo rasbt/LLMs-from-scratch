@@ -164,7 +164,7 @@ class GatedDeltaNet(nn.Module):
         self.W_gate = nn.Linear(d_in, d_out, bias=False)
         self.W_beta = nn.Linear(d_in, d_out, bias=False)
 
-        # Note: The decay gate alpha corresponds to
+        # Note: The decay gate is computed as
         # alpha = exp( -exp(A_log) * softplus(W_alpha(x) + dt_bias) )
         self.W_alpha = nn.Linear(d_in, num_heads, bias=False)
         self.dt_bias = nn.Parameter(torch.ones(num_heads))

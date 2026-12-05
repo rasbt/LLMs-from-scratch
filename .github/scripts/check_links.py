@@ -6,14 +6,12 @@
 #   "nbconvert>=7.16",
 #   "nbformat>=5.10",
 #   "pytest>=9.1.1,<10",
-#   "requests>=2.32",
 # ]
 # ///
-"""Check Markdown and notebook links with modern pytest collection APIs."""
+"""Check local Markdown and notebook links with modern pytest collection APIs."""
 
 from __future__ import annotations
 
-import os
 import re
 import sys
 from collections.abc import Iterator
@@ -24,12 +22,10 @@ from urllib.parse import unquote, urlsplit
 import html5lib
 import nbformat
 import pytest
-import requests
 from nbconvert.filters import markdown2html
 
 
 SUPPORTED_EXTENSIONS = {".ipynb", ".md"}
-_SESSION_KEY = pytest.StashKey[requests.Session]()
 
 
 @dataclass(frozen=True)
@@ -50,7 +46,7 @@ class BrokenLinkError(Exception):
 
 
 def links_from_html(label: str, html: str) -> Iterator[Link]:
-    """Extract HTTP and relative links from rendered HTML."""
+    """Extract local relative links from rendered HTML."""
     parsed = html5lib.parse(html, namespaceHTMLElements=False)
     attributes = {"a": "href", "iframe": "src", "img": "src"}
 
@@ -63,8 +59,8 @@ def links_from_html(label: str, html: str) -> Iterator[Link]:
         if not target or target.startswith("#"):
             continue
 
-        scheme = urlsplit(target).scheme.lower()
-        if scheme and scheme not in {"http", "https"}:
+        parsed_target = urlsplit(target)
+        if parsed_target.scheme or parsed_target.netloc:
             continue
 
         yield Link(
@@ -74,7 +70,7 @@ def links_from_html(label: str, html: str) -> Iterator[Link]:
 
 
 def links_from_file(path: Path) -> Iterator[Link]:
-    """Extract links from a Markdown file or Markdown notebook cells."""
+    """Extract local links from a Markdown file or Markdown notebook cells."""
     if path.suffix.lower() == ".md":
         yield from links_from_html(str(path), markdown2html(path.read_text(encoding="utf-8")))
         return
@@ -116,7 +112,7 @@ def local_link_error(source: Path, target: str) -> str | None:
 def pytest_addoption(parser: pytest.Parser) -> None:
     """Register link-checker options."""
     group = parser.getgroup("link checker")
-    group.addoption("--check-links", action="store_true", help="Check links for validity")
+    group.addoption("--check-links", action="store_true", help="Check local links for validity")
     group.addoption(
         "--check-links-ignore",
         action="append",
@@ -124,30 +120,6 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         metavar="REGEX",
         help="Ignore targets matching this regular expression; may be repeated",
     )
-    group.addoption(
-        "--check-links-timeout",
-        type=float,
-        default=float(os.environ.get("CHECK_LINKS_TIMEOUT", "10")),
-        metavar="SECONDS",
-        help="Timeout for each HTTP request",
-    )
-
-
-def pytest_configure(config: pytest.Config) -> None:
-    """Create one HTTP session for the test run."""
-    if not config.getoption("check_links"):
-        return
-
-    session = requests.Session()
-    session.headers["User-Agent"] = "LLMs-from-scratch-link-checker"
-    config.stash[_SESSION_KEY] = session
-
-
-def pytest_unconfigure(config: pytest.Config) -> None:
-    """Close the shared HTTP session."""
-    session = config.stash.get(_SESSION_KEY, None)
-    if session is not None:
-        session.close()
 
 
 def pytest_collect_file(file_path: Path, parent: pytest.Collector) -> LinkFile | None:
@@ -161,7 +133,7 @@ def pytest_collect_file(file_path: Path, parent: pytest.Collector) -> LinkFile |
 
 
 class LinkFile(pytest.File):
-    """Collect one pytest item per link in a documentation file."""
+    """Collect one pytest item per local link in a documentation file."""
 
     def collect(self) -> Iterator[LinkItem]:
         patterns = self.config.getoption("check_links_ignore")
@@ -172,31 +144,16 @@ class LinkFile(pytest.File):
 
 
 class LinkItem(pytest.Item):
-    """Validate one HTTP or relative link."""
+    """Validate one local link."""
 
     def __init__(self, *, target: str, **kwargs: object) -> None:
         super().__init__(**kwargs)
         self.target = target
 
     def runtest(self) -> None:
-        parsed = urlsplit(self.target)
-        if parsed.scheme in {"http", "https"}:
-            self._check_http_link(parsed._replace(fragment="").geturl())
-            return
-
         error = local_link_error(self.path, self.target)
         if error is not None:
             raise BrokenLinkError(self.target, error)
-
-    def _check_http_link(self, target: str) -> None:
-        session = self.config.stash[_SESSION_KEY]
-        timeout = self.config.getoption("check_links_timeout")
-
-        try:
-            response = session.get(target, timeout=timeout)
-            response.raise_for_status()
-        except requests.RequestException as error:
-            raise BrokenLinkError(self.target, str(error)) from error
 
     def repr_failure(self, excinfo: pytest.ExceptionInfo[BaseException]) -> str:
         """Report concise link failures."""

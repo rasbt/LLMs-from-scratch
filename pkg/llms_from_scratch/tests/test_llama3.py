@@ -32,7 +32,7 @@ class LitGPTRMSNorm(torch.nn.Module):
     """Root Mean Square Layer Normalization.
 
     From https://github.com/Lightning-AI/litgpt/blob/main/litgpt/model.py
-    Apache License 2.0-Clause License: https://github.com/Lightning-AI/litgpt/blob/main/LICENSE
+    Apache License 2.0-Clause License: https://github.com/Lightning-AI/litgpt/blob/main/LICENSE.md
 
     Derived from https://github.com/bzhangGo/rmsnorm/blob/master/rmsnorm_torch.py. BSD 3-Clause License:
     https://github.com/bzhangGo/rmsnorm/blob/master/LICENSE.

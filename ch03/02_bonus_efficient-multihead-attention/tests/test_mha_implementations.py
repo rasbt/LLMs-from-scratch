@@ -1,4 +1,5 @@
 from pathlib import Path
+from unittest.mock import Mock
 import torch
 import pytest
 
@@ -83,3 +84,22 @@ def test_sdpa_without_flash_does_not_attend_to_future_tokens(import_notebook_def
     out_with_changed_future = model(x_with_changed_future)
 
     assert torch.allclose(out[:, :2], out_with_changed_future[:, :2], atol=1e-5)
+
+
+@torch.no_grad()
+def test_flex_attention_reuses_causal_masks(monkeypatch, import_notebook_defs):
+    flex = pytest.importorskip("torch.nn.attention.flex_attention")
+    create_mask = Mock(wraps=flex.create_block_mask)
+    # The notebook imports the FlexAttention functions only on CUDA.
+    monkeypatch.setattr(import_notebook_defs, "create_block_mask", create_mask, raising=False)
+    monkeypatch.setattr(import_notebook_defs, "flex_attention", flex.flex_attention, raising=False)
+
+    model = import_notebook_defs.MHAPyTorchFlexAttention(16, 16, num_heads=2, context_length=16)
+    reference = import_notebook_defs.MHAPyTorchScaledDotProduct(16, 16, num_heads=2, context_length=16)
+    reference.load_state_dict(model.state_dict())
+
+    for length in (5, 9, 5):
+        x = torch.randn(2, length, 16)
+        torch.testing.assert_close(model(x), reference(x))
+
+    assert [call.kwargs["Q_LEN"] for call in create_mask.call_args_list] == [5, 9]

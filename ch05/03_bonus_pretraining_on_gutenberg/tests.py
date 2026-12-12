@@ -11,6 +11,19 @@ import subprocess
 import sys
 
 
+def test_debug_argument():
+    import pytest
+    from pretraining_simple import parse_args
+
+    assert parse_args([]).debug is False
+    for value in ("false", "False", "0"):
+        assert parse_args(["--debug", value]).debug is False
+    for value in ("true", "True", "1"):
+        assert parse_args(["--debug", value]).debug is True
+    with pytest.raises(SystemExit):
+        parse_args(["--debug", "typo"])
+
+
 def test_pretraining():
 
     sequence = "a b c d"
@@ -26,7 +39,7 @@ def test_pretraining():
         file.write(content)
 
     result = subprocess.run(
-        ["python", "pretraining_simple.py", "--debug", "true"],
+        [sys.executable, "pretraining_simple.py", "--debug", "true"],
         capture_output=True, text=True
     )
     print(result.stdout)

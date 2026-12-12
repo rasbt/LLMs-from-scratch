@@ -148,7 +148,7 @@ def train_model_simple(model, optimizer, device, n_epochs,
     return train_losses, val_losses, track_tokens_seen
 
 
-if __name__ == "__main__":
+def parse_args(argv=None):
 
     parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter, description="GPT Model Training Configuration")
 
@@ -168,10 +168,16 @@ if __name__ == "__main__":
                         help="Learning rate for the optimizer")
     parser.add_argument("--batch_size", type=int, default=4,
                         help="Batch size for training")
-    parser.add_argument("--debug", type=bool, default=False,
+    parser.add_argument("--debug", type=str.lower, choices=("true", "false", "1", "0"), default="false",
                         help="Uses a very small model for debugging purposes")
 
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+    args.debug = args.debug in ("true", "1")
+    return args
+
+
+if __name__ == "__main__":
+    args = parse_args()
 
     if args.debug:
         GPT_CONFIG_124M = {

@@ -29,13 +29,15 @@ def calc_kv_bytes_per_layer(batch, context_length, head_dim, n_kv_heads, bytes_p
 
 def parse_ratio(ratio_str):
     # "--swa_ratio a:b" means a SWA layers for every b full layers within a block
+    message = "--swa_ratio must be in the form 'a:b' with nonnegative integers and a+b>0"
     try:
         a_str, b_str = ratio_str.split(":")
         a, b = int(a_str), int(b_str)
-        assert a >= 0 and b >= 0 and (a + b) > 0
-        return a, b
-    except Exception:
-        raise ValueError("--swa_ratio must be in the form 'a:b' with nonnegative integers and a+b>0")
+    except ValueError:
+        raise ValueError(message) from None
+    if a < 0 or b < 0 or a + b == 0:
+        raise ValueError(message)
+    return a, b
 
 
 def distribute_layers(n_layers, a, b):

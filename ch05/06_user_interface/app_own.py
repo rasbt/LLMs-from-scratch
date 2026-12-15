@@ -50,6 +50,7 @@ def get_model_and_tokenizer():
     model = GPTModel(GPT_CONFIG_124M)
     model.load_state_dict(checkpoint)
     model.to(device)
+    model.eval()
 
     return tokenizer, model, GPT_CONFIG_124M
 

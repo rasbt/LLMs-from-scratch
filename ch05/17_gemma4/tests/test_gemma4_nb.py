@@ -67,15 +67,29 @@ def dummy_cfg_base():
     return get_tiny_test_config(dtype=torch.float32)
 
 
+def add_unused_shared_kv_weights(model, hf_state):
+    # Transformers drops the k/v projections of KV-shared layers since they are never used.
+    # The official checkpoints still ship them, so fill them in to make the loader happy.
+    hf_state = dict(hf_state)
+    for layer_idx, block in enumerate(model.blocks):
+        if block.att.is_kv_shared_layer:
+            for name in ("k_proj", "v_proj", "k_norm"):
+                key = f"model.layers.{layer_idx}.self_attn.{name}.weight"
+                hf_state.setdefault(key, getattr(block.att, name).weight.detach().clone())
+    return hf_state
+
+
 @contextmanager
 def gemma4_transformers_module():
+    transformers = None
     try:
         transformers = importlib.import_module("transformers")
-        if hasattr(transformers, "Gemma4ForCausalLM") and hasattr(transformers, "Gemma4TextConfig"):
-            yield transformers
-            return
     except Exception:
         pass
+    if hasattr(transformers, "Gemma4ForCausalLM") and hasattr(transformers, "Gemma4TextConfig"):
+        # Yield outside of the try block so that failures in the test are not turned into skips
+        yield transformers
+        return
 
     repo_root = Path(__file__).resolve().parents[3]
     transformers_src = repo_root / "temp" / "gemma-4" / "transformers-main" / "src"
@@ -276,7 +290,7 @@ def test_gemma4_equivalence_with_transformers(import_notebook_defs):
         )
         hf_model = transformers.Gemma4ForCausalLM(hf_cfg)
 
-        hf_state = hf_model.state_dict()
+        hf_state = add_unused_shared_kv_weights(model, hf_model.state_dict())
         import_notebook_defs.load_weights_into_gemma4_dense(model, cfg, hf_state)
 
         x = torch.randint(0, cfg["vocab_size"], (2, cfg["context_length"]), dtype=torch.long)
@@ -333,7 +347,7 @@ def test_gemma4_loader_supports_multimodal_checkpoint_prefix(import_notebook_def
         hf_model = transformers.Gemma4ForCausalLM(hf_cfg)
 
         prefixed_state = {}
-        for key, value in hf_model.state_dict().items():
+        for key, value in add_unused_shared_kv_weights(model, hf_model.state_dict()).items():
             if key.startswith("model."):
                 prefixed_state[f"model.language_model.{key[len('model.') :]}"] = value
 

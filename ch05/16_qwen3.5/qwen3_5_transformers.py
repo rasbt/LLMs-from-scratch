@@ -312,6 +312,14 @@ class Qwen3_5GatedDeltaNet(nn.Module):
             and cache_position is not None
         )
 
+        # A cache that already holds earlier tokens and receives more than one new token
+        continue_from_cache = (
+            cache_params is not None
+            and cache_params.has_previous_state
+            and seq_len > 1
+            and cache_position is not None
+        )
+
         # getting projected states from cache if it exists
         if cache_params is not None:
             conv_state = cache_params.conv_states[self.layer_idx]
@@ -336,6 +344,16 @@ class Qwen3_5GatedDeltaNet(nn.Module):
                 self.conv1d.bias,
                 self.activation,
             )
+        elif continue_from_cache:
+            # Convolve the new tokens together with the last kernel_size - 1 cached inputs
+            full_qkv = torch.cat([conv_state, mixed_qkv], dim=-1)
+            cache_params.conv_states[self.layer_idx] = full_qkv[..., -self.conv_kernel_size:]
+            mixed_qkv = F.silu(F.conv1d(
+                full_qkv[..., -(seq_len + self.conv_kernel_size - 1):],
+                self.conv1d.weight,
+                self.conv1d.bias,
+                groups=self.conv_dim,
+            ))
         else:
             if cache_params is not None:
                 conv_state = F.pad(mixed_qkv, (self.conv_kernel_size - mixed_qkv.shape[-1], 0))
@@ -380,7 +398,7 @@ class Qwen3_5GatedDeltaNet(nn.Module):
                 value,
                 g=g,
                 beta=beta,
-                initial_state=None,
+                initial_state=recurrent_state if continue_from_cache else None,
                 output_final_state=cache_params is not None,
                 use_qk_l2norm_in_kernel=True,
             )

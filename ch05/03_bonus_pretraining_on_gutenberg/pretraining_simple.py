@@ -168,12 +168,10 @@ def parse_args(argv=None):
                         help="Learning rate for the optimizer")
     parser.add_argument("--batch_size", type=int, default=4,
                         help="Batch size for training")
-    parser.add_argument("--debug", type=str.lower, choices=("true", "false", "1", "0"), default="false",
+    parser.add_argument("--debug", action="store_true",
                         help="Uses a very small model for debugging purposes")
 
-    args = parser.parse_args(argv)
-    args.debug = args.debug in ("true", "1")
-    return args
+    return parser.parse_args(argv)
 
 
 if __name__ == "__main__":

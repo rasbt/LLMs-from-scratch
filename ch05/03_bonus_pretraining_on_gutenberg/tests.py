@@ -16,12 +16,9 @@ def test_debug_argument():
     from pretraining_simple import parse_args
 
     assert parse_args([]).debug is False
-    for value in ("false", "False", "0"):
-        assert parse_args(["--debug", value]).debug is False
-    for value in ("true", "True", "1"):
-        assert parse_args(["--debug", value]).debug is True
+    assert parse_args(["--debug"]).debug is True
     with pytest.raises(SystemExit):
-        parse_args(["--debug", "typo"])
+        parse_args(["--debug", "false"])
 
 
 def test_pretraining():
@@ -39,7 +36,7 @@ def test_pretraining():
         file.write(content)
 
     result = subprocess.run(
-        [sys.executable, "pretraining_simple.py", "--debug", "true"],
+        [sys.executable, "pretraining_simple.py", "--debug"],
         capture_output=True, text=True
     )
     print(result.stdout)
@@ -55,7 +52,7 @@ def test_checkpoints_follow_save_ckpt_freq(tmp_path):
 
     script = Path(__file__).with_name("pretraining_simple.py")
     subprocess.run(
-        [sys.executable, str(script), "--debug", "true", "--data_dir", str(data_dir),
+        [sys.executable, str(script), "--debug", "--data_dir", str(data_dir),
          "--output_dir", str(tmp_path), "--save_ckpt_freq", "20"],
         cwd=tmp_path, check=True
     )

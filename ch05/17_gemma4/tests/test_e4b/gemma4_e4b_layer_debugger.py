@@ -11,6 +11,13 @@ import torch
 
 from llms_from_scratch.utils import import_definitions_from_notebook
 
+# The debugger can also be run directly from its own subdirectory.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+try:
+    from gemma4_test_utils import add_unused_shared_kv_weights, register_scaled_embedding_hook
+finally:
+    sys.path.pop(0)
+
 
 def _import_gemma4_classes():
     try:
@@ -139,7 +146,8 @@ def build_gemma4_pair(import_notebook_defs, cfg, hf_checkpoint=None):
         hf_cfg = _hf_config_from_dict(cfg)
         hf_model = Gemma4ForCausalLM(hf_cfg)
 
-    import_notebook_defs.load_weights_into_gemma4_dense(ours, cfg, hf_model.state_dict())
+    hf_state = add_unused_shared_kv_weights(ours, hf_model.state_dict())
+    import_notebook_defs.load_weights_into_gemma4_dense(ours, cfg, hf_state)
     hf_model.config.use_cache = False
 
     ours.eval()
@@ -167,7 +175,7 @@ def _attach_debug_hooks(model, is_hf):
         handles.append(core.norm.register_forward_hook(hook("final_norm")))
         handles.append(model.lm_head.register_forward_hook(hook("logits")))
     else:
-        handles.append(model.tok_emb.register_forward_hook(hook("embedding")))
+        handles.append(register_scaled_embedding_hook(model, traces))
         blocks = getattr(model, "blocks", None)
         if blocks is None:
             blocks = getattr(model, "trf_blocks", None)

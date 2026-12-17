@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 import torch
 
+from gemma4_test_utils import add_unused_shared_kv_weights
 from llms_from_scratch.utils import import_definitions_from_notebook
 
 
@@ -67,15 +68,27 @@ def dummy_cfg_base():
     return get_tiny_test_config(dtype=torch.float32)
 
 
+def get_tiny_kv_shared_sliding_config(dtype=torch.float32):
+    # Like the tiny config above, but a sliding-window layer is also KV-shared, and the
+    # test prompts below are longer than the sliding window
+    cfg = get_tiny_test_config(dtype=dtype)
+    cfg["n_layers"] = 4
+    cfg["layer_types"] = ["sliding_attention", "full_attention", "sliding_attention", "full_attention"]
+    cfg["num_kv_shared_layers"] = 2
+    return cfg
+
+
 @contextmanager
 def gemma4_transformers_module():
+    transformers = None
     try:
         transformers = importlib.import_module("transformers")
-        if hasattr(transformers, "Gemma4ForCausalLM") and hasattr(transformers, "Gemma4TextConfig"):
-            yield transformers
-            return
     except Exception:
         pass
+    if hasattr(transformers, "Gemma4ForCausalLM") and hasattr(transformers, "Gemma4TextConfig"):
+        # Yield outside of the try block so that failures in the test are not turned into skips
+        yield transformers
+        return
 
     repo_root = Path(__file__).resolve().parents[3]
     transformers_src = repo_root / "temp" / "gemma-4" / "transformers-main" / "src"
@@ -276,13 +289,132 @@ def test_gemma4_equivalence_with_transformers(import_notebook_defs):
         )
         hf_model = transformers.Gemma4ForCausalLM(hf_cfg)
 
-        hf_state = hf_model.state_dict()
+        hf_state = add_unused_shared_kv_weights(model, hf_model.state_dict())
         import_notebook_defs.load_weights_into_gemma4_dense(model, cfg, hf_state)
 
         x = torch.randint(0, cfg["vocab_size"], (2, cfg["context_length"]), dtype=torch.long)
         ours_logits = model(x)
         theirs_logits = hf_model(x, use_cache=False).logits
         torch.testing.assert_close(ours_logits, theirs_logits, rtol=1e-5, atol=1e-5)
+
+
+@torch.inference_mode()
+def test_gemma4_kvcache_matches_non_cached_model():
+    nb_dir = Path(__file__).resolve().parents[1]
+    ref_defs = import_definitions_from_notebook(nb_dir, "standalone-gemma4.ipynb")
+    kv_defs = import_definitions_from_notebook(nb_dir, "standalone-gemma4-plus-kvcache.ipynb")
+
+    cfg = get_tiny_kv_shared_sliding_config()
+    torch.manual_seed(123)
+    ref_model = ref_defs.Gemma4DenseModel(cfg).eval()
+    kv_model = kv_defs.Gemma4DenseModel(cfg).eval()
+    kv_model.load_state_dict(ref_model.state_dict())
+
+    x = torch.randint(1, cfg["vocab_size"], (2, 16), dtype=torch.long)
+    expected = ref_model(x)
+
+    torch.testing.assert_close(kv_model(x), expected, rtol=1e-5, atol=1e-5)
+
+    # Prefill (longer than the sliding window) plus token-by-token decoding
+    cache = kv_defs.KVCache(n_layers=cfg["n_layers"])
+    kv_model.reset_kv_cache()
+    cached_logits = [kv_model(x[:, :10], cache=cache)]
+    for i in range(10, x.size(1)):
+        cached_logits.append(kv_model(x[:, i:i + 1], cache=cache))
+    torch.testing.assert_close(torch.cat(cached_logits, dim=1), expected, rtol=1e-5, atol=1e-5)
+
+
+@torch.inference_mode()
+@pytest.mark.parametrize("nb_name", ["standalone-gemma4.ipynb", "standalone-gemma4-plus-kvcache.ipynb"])
+def test_gemma4_kv_sharing_equivalence_with_transformers(nb_name):
+    with gemma4_transformers_module() as transformers:
+        cfg = get_tiny_kv_shared_sliding_config()
+        nb_defs = import_definitions_from_notebook(Path(__file__).resolve().parents[1], nb_name)
+        model = nb_defs.Gemma4DenseModel(cfg).eval()
+
+        hf_cfg = transformers.Gemma4TextConfig(
+            vocab_size=cfg["vocab_size"],
+            vocab_size_per_layer_input=cfg["vocab_size_per_layer_input"],
+            hidden_size=cfg["emb_dim"],
+            intermediate_size=cfg["hidden_dim"],
+            num_hidden_layers=cfg["n_layers"],
+            num_attention_heads=cfg["n_heads"],
+            num_key_value_heads=cfg["n_kv_heads"],
+            num_global_key_value_heads=cfg["num_global_kv_heads"],
+            head_dim=cfg["head_dim"],
+            global_head_dim=cfg["global_head_dim"],
+            max_position_embeddings=cfg["context_length"],
+            sliding_window=cfg["sliding_window"],
+            layer_types=cfg["layer_types"],
+            hidden_size_per_layer_input=cfg["hidden_size_per_layer_input"],
+            num_kv_shared_layers=cfg["num_kv_shared_layers"],
+            use_double_wide_mlp=cfg["use_double_wide_mlp"],
+            attention_k_eq_v=cfg["attention_k_eq_v"],
+            final_logit_softcapping=cfg["final_logit_softcap"],
+            hidden_activation="gelu_pytorch_tanh",
+            tie_word_embeddings=cfg["tie_word_embeddings"],
+            rms_norm_eps=cfg["layer_norm_eps"],
+            attention_bias=False,
+            attention_dropout=0.0,
+            rope_parameters={
+                "sliding_attention": {
+                    "rope_type": "default",
+                    "rope_theta": cfg["rope_local_base"],
+                },
+                "full_attention": {
+                    "rope_type": cfg["rope_global_type"],
+                    "rope_theta": cfg["rope_global_base"],
+                    "partial_rotary_factor": cfg["rope_global_partial_rotary_factor"],
+                },
+            },
+            attn_implementation="eager",
+            torch_dtype=torch.float32,
+        )
+        hf_model = transformers.Gemma4ForCausalLM(hf_cfg).eval()
+        hf_state = add_unused_shared_kv_weights(model, hf_model.state_dict())
+        nb_defs.load_weights_into_gemma4_dense(model, cfg, hf_state)
+
+        x = torch.randint(1, cfg["vocab_size"], (2, 16), dtype=torch.long)
+        theirs_logits = hf_model(x, use_cache=False).logits
+        torch.testing.assert_close(model(x), theirs_logits, rtol=1e-5, atol=1e-5)
+
+        if hasattr(nb_defs, "KVCache"):
+            cache = nb_defs.KVCache(n_layers=cfg["n_layers"])
+            model.reset_kv_cache()
+            cached_logits = [model(x[:, :10], cache=cache)]
+            for i in range(10, x.size(1)):
+                cached_logits.append(model(x[:, i:i + 1], cache=cache))
+            torch.testing.assert_close(torch.cat(cached_logits, dim=1), theirs_logits, rtol=1e-5, atol=1e-5)
+
+
+def test_gemma4_only_fills_missing_kv_weights_in_shared_layers(import_notebook_defs):
+    cfg = get_tiny_kv_shared_sliding_config()
+    model = import_notebook_defs.Gemma4DenseModel(cfg)
+    key = "model.layers.2.self_attn.k_proj.weight"
+    supplied = torch.ones_like(model.blocks[2].att.k_proj.weight)
+
+    state = add_unused_shared_kv_weights(model, {key: supplied})
+
+    # Preserve checkpoint weights and leave missing source-layer weights for the loader to flag.
+    torch.testing.assert_close(state[key], supplied)
+    assert "model.layers.2.self_attn.v_proj.weight" in state
+    assert "model.layers.0.self_attn.v_proj.weight" not in state
+
+
+@torch.inference_mode()
+@pytest.mark.parametrize("size", ["e2b", "e4b"])
+def test_gemma4_layer_debugger_matches_transformers(size, import_notebook_defs, dummy_input):
+    with gemma4_transformers_module():
+        debugger = importlib.import_module(f"test_{size}.gemma4_{size}_layer_debugger")
+        cfg = get_tiny_kv_shared_sliding_config()
+        ours, hf_model = debugger.build_gemma4_pair(import_notebook_defs, cfg)
+        differences = debugger.layerwise_differences(ours, hf_model, dummy_input)
+
+        # Check the scaled embeddings and each shared layer, even when the final logits agree.
+        expected = {"embedding", "final_norm", "logits"}
+        expected.update(f"block_{i}" for i in range(cfg["n_layers"]))
+        assert {diff["name"] for diff in differences} == expected
+        assert all(diff["status"] == "ok" for diff in differences), debugger.format_report(differences)
 
 
 @torch.inference_mode()
@@ -333,7 +465,7 @@ def test_gemma4_loader_supports_multimodal_checkpoint_prefix(import_notebook_def
         hf_model = transformers.Gemma4ForCausalLM(hf_cfg)
 
         prefixed_state = {}
-        for key, value in hf_model.state_dict().items():
+        for key, value in add_unused_shared_kv_weights(model, hf_model.state_dict()).items():
             if key.startswith("model."):
                 prefixed_state[f"model.language_model.{key[len('model.') :]}"] = value
 

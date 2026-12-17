@@ -49,16 +49,14 @@ def download_and_extract_dataset(dataset_url, target_file, directory):
 
 
 def load_dataset_to_dataframe(basepath="aclImdb", labels={"pos": 1, "neg": 0}):
-    data_frames = []  # List to store each chunk of DataFrame
+    records = []
     for subset in ("test", "train"):
         for label in ("pos", "neg"):
             path = os.path.join(basepath, subset, label)
             for file in sorted(os.listdir(path)):
                 with open(os.path.join(path, file), "r", encoding="utf-8") as infile:
-                    # Create a DataFrame for each file and add it to the list
-                    data_frames.append(pd.DataFrame({"text": [infile.read()], "label": [labels[label]]}))
-    # Concatenate all DataFrame chunks together
-    df = pd.concat(data_frames, ignore_index=True)
+                    records.append((infile.read(), labels[label]))
+    df = pd.DataFrame.from_records(records, columns=["text", "label"])
     df = df.sample(frac=1, random_state=123).reset_index(drop=True)  # Shuffle the DataFrame
     return df
 

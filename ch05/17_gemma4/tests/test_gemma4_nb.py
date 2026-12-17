@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 import torch
 
+from gemma4_test_utils import add_unused_shared_kv_weights
 from llms_from_scratch.utils import import_definitions_from_notebook
 
 
@@ -75,18 +76,6 @@ def get_tiny_kv_shared_sliding_config(dtype=torch.float32):
     cfg["layer_types"] = ["sliding_attention", "full_attention", "sliding_attention", "full_attention"]
     cfg["num_kv_shared_layers"] = 2
     return cfg
-
-
-def add_unused_shared_kv_weights(model, hf_state):
-    # Transformers drops the k/v projections of KV-shared layers since they are never used.
-    # The official checkpoints still ship them, so fill them in to make the loader happy.
-    hf_state = dict(hf_state)
-    for layer_idx, block in enumerate(model.blocks):
-        if block.att.is_kv_shared_layer:
-            for name in ("k_proj", "v_proj", "k_norm"):
-                key = f"model.layers.{layer_idx}.self_attn.{name}.weight"
-                hf_state.setdefault(key, getattr(block.att, name).weight.detach().clone())
-    return hf_state
 
 
 @contextmanager
@@ -396,6 +385,36 @@ def test_gemma4_kv_sharing_equivalence_with_transformers(nb_name):
             for i in range(10, x.size(1)):
                 cached_logits.append(model(x[:, i:i + 1], cache=cache))
             torch.testing.assert_close(torch.cat(cached_logits, dim=1), theirs_logits, rtol=1e-5, atol=1e-5)
+
+
+def test_gemma4_only_fills_missing_kv_weights_in_shared_layers(import_notebook_defs):
+    cfg = get_tiny_kv_shared_sliding_config()
+    model = import_notebook_defs.Gemma4DenseModel(cfg)
+    key = "model.layers.2.self_attn.k_proj.weight"
+    supplied = torch.ones_like(model.blocks[2].att.k_proj.weight)
+
+    state = add_unused_shared_kv_weights(model, {key: supplied})
+
+    # Preserve checkpoint weights and leave missing source-layer weights for the loader to flag.
+    torch.testing.assert_close(state[key], supplied)
+    assert "model.layers.2.self_attn.v_proj.weight" in state
+    assert "model.layers.0.self_attn.v_proj.weight" not in state
+
+
+@torch.inference_mode()
+@pytest.mark.parametrize("size", ["e2b", "e4b"])
+def test_gemma4_layer_debugger_matches_transformers(size, import_notebook_defs, dummy_input):
+    with gemma4_transformers_module():
+        debugger = importlib.import_module(f"test_{size}.gemma4_{size}_layer_debugger")
+        cfg = get_tiny_kv_shared_sliding_config()
+        ours, hf_model = debugger.build_gemma4_pair(import_notebook_defs, cfg)
+        differences = debugger.layerwise_differences(ours, hf_model, dummy_input)
+
+        # Check the scaled embeddings and each shared layer, even when the final logits agree.
+        expected = {"embedding", "final_norm", "logits"}
+        expected.update(f"block_{i}" for i in range(cfg["n_layers"]))
+        assert {diff["name"] for diff in differences} == expected
+        assert all(diff["status"] == "ok" for diff in differences), debugger.format_report(differences)
 
 
 @torch.inference_mode()

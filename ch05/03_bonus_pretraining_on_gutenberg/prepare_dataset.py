@@ -37,6 +37,9 @@ def combine_files(file_paths, target_dir, max_size_mb=500, separator="<|endoftex
             with open(file_path, "r", encoding=fallback_encoding) as file:
                 content = file.read()
 
+        if not content:
+            tqdm.write(f"Skipping {file_path} as it is empty.")
+            continue
         if not is_english(content):
             tqdm.write(f"Skipping {file_path} as it does not contain primarily English text.")
             continue
@@ -46,7 +49,7 @@ def combine_files(file_paths, target_dir, max_size_mb=500, separator="<|endoftex
         content = re.sub(r"\n\s*\n", "\n\n", content)
         estimated_size = len(content.encode("utf-8"))
 
-        if current_size + estimated_size > max_size_mb * 1024 * 1024:
+        if current_content and current_size + estimated_size > max_size_mb * 1024 * 1024:
             target_file_path = os.path.join(target_dir, f"combined_{file_counter}.txt")
             with open(target_file_path, "w", encoding="utf-8") as target_file:
                 target_file.write(separator.join(current_content))
@@ -57,10 +60,12 @@ def combine_files(file_paths, target_dir, max_size_mb=500, separator="<|endoftex
             current_content.append(content)
             current_size += estimated_size
 
-    if current_content:
-        target_file_path = os.path.join(target_dir, f"combined_{file_counter}.txt")
-        with open(target_file_path, "w", encoding="utf-8") as target_file:
-            target_file.write(separator.join(current_content))
+    if not current_content:
+        return 0
+
+    target_file_path = os.path.join(target_dir, f"combined_{file_counter}.txt")
+    with open(target_file_path, "w", encoding="utf-8") as target_file:
+        target_file.write(separator.join(current_content))
     return file_counter
 
 

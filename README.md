@@ -1,3 +1,7 @@
+<div align="right">
+  <b>English</b> · <a href="https://github.com/rasbt/LLMs-from-scratch/blob/main/README.zh.md">简体中文</a>
+</div>
+
 # Build a Large Language Model (From Scratch)
 
 This repository contains the code for developing, pretraining, and finetuning a GPT-like LLM and is the official code repository for the book [Build a Large Language Model (From Scratch)](https://amzn.to/4fqvn0D).

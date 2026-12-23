@@ -153,6 +153,7 @@ async def main(message: chainlit.Message):
     await out_msg.send()
 
     # 3) Stream generation
+    pending_ids = []
     for tok in generate_text_simple_stream(
         model=MODEL,
         token_ids=input_ids_tensor,
@@ -162,8 +163,14 @@ async def main(message: chainlit.Message):
         token_id = tok.squeeze(0)
         if token_id in EOS_TOKEN_IDS:
             break
-        piece = TOKENIZER.decode(token_id.tolist())
+        # Emojis and many non-Latin characters span multiple tokens,
+        # so hold incomplete characters back until the remaining tokens arrive
+        pending_ids.extend(token_id.tolist())
+        piece = TOKENIZER.decode(pending_ids)
+        if piece.endswith("\ufffd"):
+            continue
         await out_msg.stream_token(piece)
+        pending_ids = []
 
     # 4) Finalize the streamed message
     await out_msg.update()

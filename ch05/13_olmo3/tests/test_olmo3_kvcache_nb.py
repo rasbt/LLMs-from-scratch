@@ -63,6 +63,11 @@ def test_dummy_olmo3_forward(dummy_cfg_base, dummy_input, import_notebook_defs):
         f"Expected shape (1, seq_len, vocab_size), got {out.shape}"
 
 
+def test_olmo3_chat_template_has_no_newline_before_im_end(import_notebook_defs):
+    prompt = import_notebook_defs.apply_chat_template("Hi")
+    assert prompt == "<|im_start|>user\nHi<|im_end|>\n<|im_start|>assistant\n"
+
+
 @torch.inference_mode()
 @pytest.mark.skipif(not transformers_installed, reason="transformers not installed")
 def test_olmo3_base_equivalence_with_transformers(import_notebook_defs):

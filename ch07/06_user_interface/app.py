@@ -19,6 +19,7 @@ from llms_from_scratch.ch05 import (
     text_to_token_ids,
     token_ids_to_text,
 )
+from llms_from_scratch.ch07 import format_input
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
@@ -74,12 +75,8 @@ async def main(message: chainlit.Message):
 
     torch.manual_seed(123)
 
-    prompt = f"""Below is an instruction that describes a task. Write a response
-    that appropriately completes the request.
-
-    ### Instruction:
-    {message.content}
-    """
+    # Use the same prompt format as during the instruction finetuning in chapter 7
+    prompt = format_input({"instruction": message.content, "input": ""})
 
     token_ids = generate(  # function uses `with torch.no_grad()` internally already
         model=model,

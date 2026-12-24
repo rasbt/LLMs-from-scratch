@@ -49,7 +49,7 @@ def get_model_and_tokenizer():
         )
         sys.exit()
 
-    checkpoint = torch.load(model_path, weights_only=True)
+    checkpoint = torch.load(model_path, map_location=device, weights_only=True)
     model = GPTModel(GPT_CONFIG_355M)
     model.load_state_dict(checkpoint)
     model.to(device)

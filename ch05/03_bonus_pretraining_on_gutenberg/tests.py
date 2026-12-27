@@ -43,6 +43,39 @@ def test_pretraining():
     assert "Maximum GPU memory allocated" in result.stdout
 
 
+def test_interrupted_checkpoint_counts_completed_updates(tmp_path, monkeypatch):
+    import torch
+    import pretraining_simple as script
+
+    model = torch.nn.Linear(1, 1)
+    losses = iter([model.weight.sum(), model.weight.sum(), model.weight.sum()])
+
+    def calc_loss_batch(*args):
+        loss = next(losses, None)
+        if loss is None:
+            raise KeyboardInterrupt
+        return loss
+
+    batch = (torch.zeros(1, 1), torch.zeros(1, 1))
+    monkeypatch.setattr(script, "all_files", ["book.txt"], raising=False)
+    monkeypatch.setattr(script, "total_files", 1, raising=False)
+    monkeypatch.setattr(script, "GPT_CONFIG_124M", {"context_length": 1}, raising=False)
+    monkeypatch.setattr(script, "read_text_file", lambda path: "")
+    monkeypatch.setattr(script, "create_dataloaders", lambda *args, **kwargs: ([batch] * 5, [batch]))
+    monkeypatch.setattr(script, "calc_loss_batch", calc_loss_batch)
+    monkeypatch.setattr(script, "evaluate_model", lambda *args: (0.0, 0.0))
+    monkeypatch.setattr(script, "generate_and_print_sample", lambda *args: None)
+
+    script.train_model_simple(
+        model, torch.optim.SGD(model.parameters(), lr=0.1), "cpu", n_epochs=1,
+        eval_freq=100, eval_iter=1, print_sample_iter=100, start_context="",
+        output_dir=tmp_path, save_ckpt_freq=100, tokenizer=None
+    )
+
+    # Interrupted during the 4th update, so 3 updates are in the saved weights
+    assert [path.name for path in tmp_path.iterdir()] == ["model_pg_3_interrupted.pth"]
+
+
 def test_checkpoints_follow_save_ckpt_freq(tmp_path):
 
     data_dir = tmp_path / "data"

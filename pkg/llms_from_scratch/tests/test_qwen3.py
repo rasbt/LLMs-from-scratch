@@ -7,6 +7,7 @@ from llms_from_scratch.ch04 import generate_text_simple
 from llms_from_scratch.qwen3 import (
     apply_rope,
     compute_rope_params,
+    download_from_huggingface,
     load_weights_into_qwen,
     QWEN_CONFIG_06_B,
     Qwen3Model,
@@ -34,6 +35,22 @@ from packaging.version import Version
 import pytest
 import torch
 import torch.nn as nn
+
+
+def test_interrupted_download_is_not_reused(monkeypatch, tmp_path):
+    class Response:
+        def raise_for_status(self):
+            pass
+
+        def iter_content(self, chunk_size):
+            yield b"first half"
+            raise ConnectionError
+
+    monkeypatch.setattr("llms_from_scratch.qwen3.requests.get", lambda *args, **kwargs: Response())
+    for _ in range(2):  # The 2nd call must download again
+        with pytest.raises(ConnectionError):
+            download_from_huggingface("repo", "tokenizer.json", str(tmp_path))
+    assert not (tmp_path / "tokenizer.json").exists()
 
 
 class Qwen3RMSNorm(nn.Module):

@@ -19,6 +19,7 @@ from llms_from_scratch.ch05 import (
     text_to_token_ids,
     token_ids_to_text,
 )
+from llms_from_scratch.ch07 import format_input
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
@@ -49,10 +50,11 @@ def get_model_and_tokenizer():
         )
         sys.exit()
 
-    checkpoint = torch.load(model_path, weights_only=True)
+    checkpoint = torch.load(model_path, map_location=device, weights_only=True)
     model = GPTModel(GPT_CONFIG_355M)
     model.load_state_dict(checkpoint)
     model.to(device)
+    model.eval()
 
     return tokenizer, model, GPT_CONFIG_355M
 
@@ -73,12 +75,8 @@ async def main(message: chainlit.Message):
 
     torch.manual_seed(123)
 
-    prompt = f"""Below is an instruction that describes a task. Write a response
-    that appropriately completes the request.
-
-    ### Instruction:
-    {message.content}
-    """
+    # Use the same prompt format as during the instruction finetuning in chapter 7
+    prompt = format_input({"instruction": message.content, "input": ""})
 
     token_ids = generate(  # function uses `with torch.no_grad()` internally already
         model=model,

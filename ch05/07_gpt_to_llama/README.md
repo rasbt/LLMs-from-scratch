@@ -223,7 +223,7 @@ The following table shows a performance comparison on an A100 for consequent `ge
 | Llama3ModelFast | 177        | 3.61 GB |
 
 &nbsp;
-#### Pro tip 3: speed up inference with compilation
+#### Pro tip 3: speed up inference with KV cache
 
 You can significantly boost inference performance using the KV cache `Llama3Model` drop-in replacement when running the model on a CPU. (See my [Understanding and Coding the KV Cache in LLMs from Scratch](https://magazine.sebastianraschka.com/p/coding-the-kv-cache-in-llms) article to learn more about KV caches.)
 

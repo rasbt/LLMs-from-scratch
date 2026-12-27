@@ -9,7 +9,7 @@ from llms_from_scratch.ch06 import (
     download_and_unzip_spam_data, create_balanced_dataset,
     random_split, SpamDataset, train_classifier_simple
 )
-from llms_from_scratch.appendix_e import replace_linear_with_lora
+from llms_from_scratch.appendix_e import LinearWithLoRA, replace_linear_with_lora
 
 from pathlib import Path
 
@@ -148,3 +148,22 @@ def test_train_classifier_lora(tmp_path):
     assert round(train_losses[0], 1) == 0.8
     assert round(val_losses[0], 1) == 0.8
     assert train_losses[-1] < train_losses[0]
+
+
+def test_lora_preserves_linear_dtype():
+    linear = torch.nn.Linear(4, 3).to(torch.bfloat16)
+    model = LinearWithLoRA(linear, rank=2, alpha=4)
+
+    assert model.lora.A.dtype == linear.weight.dtype
+    assert model.lora.B.dtype == linear.weight.dtype
+
+    x = torch.randn(2, 4, dtype=torch.bfloat16)
+    torch.testing.assert_close(model(x), linear(x), rtol=0, atol=0)
+
+
+def test_lora_preserves_linear_device():
+    linear = torch.nn.Linear(4, 3, device="meta")
+    model = LinearWithLoRA(linear, rank=2, alpha=4)
+
+    assert model.lora.A.device == linear.weight.device
+    assert model.lora.B.device == linear.weight.device

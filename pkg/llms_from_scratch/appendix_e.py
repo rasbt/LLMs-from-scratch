@@ -28,7 +28,7 @@ class LinearWithLoRA(torch.nn.Module):
         self.linear = linear
         self.lora = LoRALayer(
             linear.in_features, linear.out_features, rank, alpha
-        )
+        ).to(linear.weight)
 
     def forward(self, x):
         return self.linear(x) + self.lora(x)

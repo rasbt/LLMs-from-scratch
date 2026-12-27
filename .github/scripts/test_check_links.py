@@ -17,14 +17,15 @@ class LinkExtractionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "README.md"
             path.write_text(
-                "[local](guide.md) ![cover](https://example.com/cover.png) "
-                "[mail](mailto:test@example.com) [section](#section)",
+                "[local](guide.md) ![diagram](diagram.png) "
+                "[external](https://example.com/docs) ![cover](https://example.com/cover.png) "
+                "[proto](//example.com/proto) [mail](mailto:test@example.com) [section](#section)",
                 encoding="utf-8",
             )
 
             targets = [link.target for link in links_from_file(path)]
 
-        self.assertEqual(targets, ["guide.md", "https://example.com/cover.png"])
+        self.assertEqual(targets, ["guide.md", "diagram.png"])
 
     def test_notebook_checks_markdown_cells_only(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -37,7 +38,9 @@ class LinkExtractionTests(unittest.TestCase):
                                 "cell_type": "markdown",
                                 "id": "markdown-cell",
                                 "metadata": {},
-                                "source": ["[docs](https://example.com/docs)"],
+                                "source": [
+                                    "[guide](guide.md) [external](https://example.com/docs)"
+                                ],
                             },
                             {
                                 "cell_type": "code",
@@ -45,7 +48,7 @@ class LinkExtractionTests(unittest.TestCase):
                                 "id": "code-cell",
                                 "metadata": {},
                                 "outputs": [],
-                                "source": ["url = 'https://example.com/code'"],
+                                "source": ["path = 'code.md'"],
                             },
                         ],
                         "metadata": {},
@@ -58,7 +61,7 @@ class LinkExtractionTests(unittest.TestCase):
 
             targets = [link.target for link in links_from_file(path)]
 
-        self.assertEqual(targets, ["https://example.com/docs"])
+        self.assertEqual(targets, ["guide.md"])
 
 
 class LinkValidationTests(unittest.TestCase):
@@ -83,8 +86,8 @@ class LinkValidationTests(unittest.TestCase):
         self.assertEqual(error, "No such file: docs/missing.md")
 
     def test_ignore_patterns_match_from_the_start(self) -> None:
-        self.assertTrue(is_ignored("https://github.com/example", [r"https://github[.]com/.*"]))
-        self.assertFalse(is_ignored("https://example.com", [r"https://github[.]com/.*"]))
+        self.assertTrue(is_ignored("docs/draft.md", [r"docs/.*"]))
+        self.assertFalse(is_ignored("README.md", [r"docs/.*"]))
 
 
 if __name__ == "__main__":

@@ -116,3 +116,42 @@ def test_tiny_aya_base_equivalence_with_transformers(import_notebook_defs):
     ours_logits = model(x)
     theirs_logits = hf_model(x).logits
     torch.testing.assert_close(ours_logits, theirs_logits, rtol=1e-5, atol=1e-5)
+
+
+def _make_tokenizer_with_bos_post_processor(tmp_path):
+    # Mimics the Tiny Aya tokenizer.json, whose post-processor
+    # prepends <BOS_TOKEN> when special tokens are added
+    from tokenizers import Tokenizer
+    from tokenizers.models import WordLevel
+    from tokenizers.pre_tokenizers import Whitespace
+    from tokenizers.processors import TemplateProcessing
+
+    specials = [
+        "<PAD>", "<UNK>", "<BOS_TOKEN>", "<EOS_TOKEN>",
+        "<|START_OF_TURN_TOKEN|>", "<|END_OF_TURN_TOKEN|>",
+        "<|USER_TOKEN|>", "<|CHATBOT_TOKEN|>", "<|START_RESPONSE|>",
+    ]
+    vocab = {tok: i for i, tok in enumerate(specials + ["hello"])}
+    tok = Tokenizer(WordLevel(vocab, unk_token="<UNK>"))
+    tok.pre_tokenizer = Whitespace()
+    tok.add_special_tokens(specials)
+    tok.post_processor = TemplateProcessing(
+        single="<BOS_TOKEN> $A",
+        special_tokens=[("<BOS_TOKEN>", vocab["<BOS_TOKEN>"])],
+    )
+    path = tmp_path / "tokenizer.json"
+    tok.save(str(path))
+    return path
+
+
+def test_tiny_aya_chat_prompt_has_single_bos(tmp_path, import_notebook_defs):
+    tokenizer = import_notebook_defs.TinyAyaTokenizer(_make_tokenizer_with_bos_post_processor(tmp_path))
+    prompt = import_notebook_defs.apply_chat_template("hello")
+
+    # The chat template already contains <BOS_TOKEN>
+    ids = tokenizer.encode(prompt, add_special_tokens=False)
+    assert ids[0] == tokenizer.bos_token_id
+    assert ids.count(tokenizer.bos_token_id) == 1
+
+    # Plain text still gets the BOS token from the tokenizer
+    assert tokenizer.encode("hello") == [tokenizer.bos_token_id, tokenizer._tok.token_to_id("hello")]

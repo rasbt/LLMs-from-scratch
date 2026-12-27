@@ -23,24 +23,5 @@ jobs:
     - name: Install uv
       run: curl -LsSf https://astral.sh/uv/install.sh | sh
 
-    - name: Check links
-      env:
-        CHECK_LINKS_TIMEOUT: "10"
-      run: |
-        # Remove the Gutenberg exception when the permissions page is back online.
-        uv run --script .github/scripts/check_links.py ./ \
-          --check-links-ignore "https://www[.]gutenberg[.]org/policy/permission[.]html$" \
-          --check-links-ignore "https://platform.openai.com/*" \
-          --check-links-ignore "https://openai.com/*" \
-          --check-links-ignore "https://arena.lmsys.org" \
-          --check-links-ignore "https?://localhost(:\\d+)?/.*" \
-          --check-links-ignore "https?://127[.]0[.]0[.]1(:\\d+)?/.*" \
-          --check-links-ignore "https://mng\\.bz/.*" \
-          --check-links-ignore "https://github\\.com/.*" \
-          --check-links-ignore "https://unsloth.ai/blog/gradient" \
-          --check-links-ignore "https://www.reddit.com/r/*" \
-          --check-links-ignore "https://code.visualstudio.com/*" \
-          --check-links-ignore "https://arxiv.org/*" \
-          --check-links-ignore "https://ai.stanford.edu/~amaas/data/sentiment/" \
-          --check-links-ignore "https://x.com/*" \
-          --check-links-ignore "https://scholar.google.com/*"
+    - name: Check local links
+      run: uv run --script .github/scripts/check_links.py ./

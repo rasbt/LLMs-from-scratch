@@ -303,6 +303,7 @@ def main(test_mode=False):
     # Saving results
     #######################################
     print("Generating responses")
+    model.eval()
     for i, entry in tqdm(enumerate(test_data), total=len(test_data)):
 
         input_text = format_input(entry)

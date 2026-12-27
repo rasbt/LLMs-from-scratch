@@ -1,6 +1,6 @@
 # Bonus: A sliding-window data loader with `Tensor.unfold`
 
-The `GPTDatasetV1` implementation in Chapter 2 aims to strike a blaance between efficiency, typical dataset setups, and code readability.
+The `GPTDatasetV1` implementation in Chapter 2 aims to strike a balance between efficiency, typical dataset setups, and code readability.
 
 However, for advanced users, this can be further optimized as Dmitry Labazkin (@labdmitriy) shared the `GPTDatasetStrided` implementation in [GitHub discussion #745](https://github.com/rasbt/LLMs-from-scratch/discussions/745).
 

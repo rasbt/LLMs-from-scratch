@@ -8,11 +8,11 @@ import math
 
 
 class LoRALayer(torch.nn.Module):
-    def __init__(self, in_dim, out_dim, rank, alpha, *, device=None, dtype=None):
+    def __init__(self, in_dim, out_dim, rank, alpha):
         super().__init__()
-        self.A = torch.nn.Parameter(torch.empty(in_dim, rank, device=device, dtype=dtype))
+        self.A = torch.nn.Parameter(torch.empty(in_dim, rank))
         torch.nn.init.kaiming_uniform_(self.A, a=math.sqrt(5))  # similar to standard weight initialization
-        self.B = torch.nn.Parameter(torch.zeros(rank, out_dim, device=device, dtype=dtype))
+        self.B = torch.nn.Parameter(torch.zeros(rank, out_dim))
         self.alpha = alpha
         self.rank = rank
 
@@ -27,9 +27,8 @@ class LinearWithLoRA(torch.nn.Module):
         super().__init__()
         self.linear = linear
         self.lora = LoRALayer(
-            linear.in_features, linear.out_features, rank, alpha,
-            device=linear.weight.device, dtype=linear.weight.dtype
-        )
+            linear.in_features, linear.out_features, rank, alpha
+        ).to(linear.weight)
 
     def forward(self, x):
         return self.linear(x) + self.lora(x)

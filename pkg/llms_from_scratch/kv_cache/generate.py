@@ -58,9 +58,8 @@ def generate_text_simple_stream(model, token_ids, max_new_tokens, eos_token_id=N
         if eos_token_id is not None and torch.all(next_token == eos_token_id):
             break
 
+        # Keep yield outside torch.no_grad() so the caller's gradient mode stays unchanged.
         yield next_token
-
-        token_ids = torch.cat([token_ids, next_token], dim=1)
 
         # Feed only the new token to the model; cache handles history
         if step + 1 < max_new_tokens:  # Skips the forward pass after the last token is generated

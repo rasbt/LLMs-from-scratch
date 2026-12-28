@@ -57,6 +57,7 @@ jobs:
           pytest ch05/01_main-chapter-code/tests.py
           pytest ch05/07_gpt_to_llama/tests/tests_rope_and_parts.py
           pytest ch05/07_gpt_to_llama/tests/test_llama32_nb.py
+          pytest ch05/08_memory_efficient_weight_loading/tests.py
           pytest ch05/11_qwen3/tests/test_qwen3_nb.py
           pytest ch05/12_gemma3/tests/test_gemma3_nb.py
           pytest ch05/12_gemma3/tests/test_gemma3_kv_nb.py

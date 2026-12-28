@@ -601,6 +601,8 @@ class Qwen3Tokenizer:
                 local_dir=str(tok_file.parent),
             )
         self._tok = Tokenizer.from_file(str(tok_file))
+        if hasattr(self._tok, "compile"):
+            self._tok = self._tok.compile()
         self._special_to_id = {}
         for t in self._SPECIALS:
             tid = self._tok.token_to_id(t)

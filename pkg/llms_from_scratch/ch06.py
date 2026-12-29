@@ -240,6 +240,13 @@ def classify_review(text, model, tokenizer, device, max_length=None, pad_token_i
     supported_context_length = model.pos_emb.weight.shape[0]
     # Note: In the book, this was originally written as pos_emb.weight.shape[1] by mistake
     # It didn't break the code but would have caused unnecessary truncation (to 768 instead of 1024)
+    assert max_length is not None, (
+        "max_length must be specified. If you want to use the full model context, "
+        "pass max_length=model.pos_emb.weight.shape[0]."
+    )
+    assert max_length <= supported_context_length, (
+        f"max_length ({max_length}) exceeds model's supported context length ({supported_context_length})."
+    )
 
     # Truncate sequences if they too long
     input_ids = input_ids[:min(max_length, supported_context_length)]

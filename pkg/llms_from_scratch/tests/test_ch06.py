@@ -6,7 +6,7 @@
 
 from llms_from_scratch.ch04 import GPTModel
 from llms_from_scratch.ch06 import (
-    download_and_unzip_spam_data, create_balanced_dataset,
+    classify_review, download_and_unzip_spam_data, create_balanced_dataset,
     random_split, SpamDataset, train_classifier_simple
 )
 
@@ -14,6 +14,7 @@ from pathlib import Path
 
 import requests
 import pandas as pd
+import pytest
 import tiktoken
 import torch
 from torch.utils.data import DataLoader, Subset
@@ -146,3 +147,20 @@ def test_train_classifier(tmp_path):
     assert round(train_losses[0], 1) == 0.8
     assert round(val_losses[0], 1) == 0.8
     assert train_losses[-1] < train_losses[0]
+
+
+@pytest.mark.parametrize("max_length, message", [(None, "max_length must be specified"), (17, "exceeds")])
+def test_classify_review_checks_max_length(max_length, message):
+    class Tokenizer:
+        def encode(self, text):
+            return list(range(len(text)))
+
+    model = GPTModel({
+        "vocab_size": 50257, "context_length": 16, "emb_dim": 8,
+        "n_heads": 2, "n_layers": 1, "drop_rate": 0.0, "qkv_bias": False
+    })
+    model.out_head = torch.nn.Linear(8, 2)
+
+    assert classify_review("You won!", model, Tokenizer(), "cpu", max_length=16) in ("spam", "not spam")
+    with pytest.raises(AssertionError, match=message):
+        classify_review("You won!", model, Tokenizer(), "cpu", max_length=max_length)

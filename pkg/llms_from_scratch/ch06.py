@@ -232,7 +232,7 @@ def plot_values(epochs_seen, examples_seen, train_values, val_values, label="los
     plt.show()
 
 
-def classify_review(text, model, tokenizer, device, max_length=None, pad_token_id=50256):
+def classify_review(text, model, tokenizer, device, max_length, pad_token_id=50256):
     model.eval()
 
     # Prepare inputs to the model
@@ -241,8 +241,13 @@ def classify_review(text, model, tokenizer, device, max_length=None, pad_token_i
     # Note: In the book, this was originally written as pos_emb.weight.shape[1] by mistake
     # It didn't break the code but would have caused unnecessary truncation (to 768 instead of 1024)
 
-    # Truncate sequences if they too long
-    input_ids = input_ids[:min(max_length, supported_context_length)]
+    if max_length is None or not 1 <= max_length <= supported_context_length:
+        raise ValueError(
+            f"max_length must be between 1 and {supported_context_length}."
+        )
+
+    # Truncate sequences if they are too long
+    input_ids = input_ids[:max_length]
 
     # Pad sequences to the longest sequence
     input_ids += [pad_token_id] * (max_length - len(input_ids))

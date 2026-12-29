@@ -9,6 +9,7 @@ from pathlib import Path
 import os
 import subprocess
 import sys
+import types
 
 
 def test_debug_argument():
@@ -62,3 +63,26 @@ def test_checkpoints_follow_save_ckpt_freq(tmp_path):
         if path.stem != "model_pg_final"
     ]
     assert sorted(saved_steps) == [20, 40, 60]
+
+
+def test_combine_files_skips_empty_books(tmp_path, monkeypatch):
+
+    # The cleanup module comes from the separately cloned gutenberg repository
+    for name in ("gutenberg", "gutenberg.src", "gutenberg.src.cleanup"):
+        monkeypatch.setitem(sys.modules, name, types.ModuleType(name))
+    sys.modules["gutenberg.src.cleanup"].strip_headers = lambda text: text
+    from prepare_dataset import combine_files
+
+    def combine(name, *books):
+        paths = []
+        for i, book in enumerate(books):
+            paths.append(tmp_path / f"{name}_{i}.txt")
+            paths[-1].write_text(book, encoding="utf-8")
+        num_files = combine_files(paths, str(tmp_path / name), max_size_mb=1)
+        return num_files, [path.read_text(encoding="utf-8") for path in sorted((tmp_path / name).iterdir())]
+
+    large_book = "a" * (1024 * 1024 + 1)
+
+    assert combine("empty_book", "first", "", "last") == (1, ["first<|endoftext|>last"])
+    assert combine("large_first_book", large_book, "last") == (2, [large_book, "last"])
+    assert combine("no_books") == (0, [])

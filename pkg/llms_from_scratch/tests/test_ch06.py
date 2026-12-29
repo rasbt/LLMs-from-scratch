@@ -149,8 +149,7 @@ def test_train_classifier(tmp_path):
     assert train_losses[-1] < train_losses[0]
 
 
-@pytest.mark.parametrize("max_length, message", [(None, "max_length must be specified"), (17, "exceeds")])
-def test_classify_review_checks_max_length(max_length, message):
+def test_classify_review_checks_max_length():
     class Tokenizer:
         def encode(self, text):
             return list(range(len(text)))
@@ -161,6 +160,14 @@ def test_classify_review_checks_max_length(max_length, message):
     })
     model.out_head = torch.nn.Linear(8, 2)
 
-    assert classify_review("You won!", model, Tokenizer(), "cpu", max_length=16) in ("spam", "not spam")
-    with pytest.raises(AssertionError, match=message):
-        classify_review("You won!", model, Tokenizer(), "cpu", max_length=max_length)
+    tokenizer = Tokenizer()
+    for max_length in (1, 16):
+        label = classify_review("You won!", model, tokenizer, "cpu", max_length=max_length)
+        assert label in ("spam", "not spam")
+
+    with pytest.raises(TypeError, match="missing .*max_length"):
+        classify_review("You won!", model, tokenizer, "cpu")
+
+    for max_length in (None, -1, 0, 17):
+        with pytest.raises(ValueError, match="between 1 and 16"):
+            classify_review("You won!", model, tokenizer, "cpu", max_length=max_length)

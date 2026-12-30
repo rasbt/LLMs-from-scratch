@@ -298,8 +298,22 @@ def test_gemma4_equivalence_with_transformers(import_notebook_defs):
         torch.testing.assert_close(ours_logits, theirs_logits, rtol=1e-5, atol=1e-5)
 
 
+def test_gemma4_kvcache_masks_only_store_new_rows():
+    nb_dir = Path(__file__).resolve().parents[1]
+    kv_defs = import_definitions_from_notebook(nb_dir, "standalone-gemma4-plus-kvcache.ipynb")
+    model = kv_defs.Gemma4DenseModel(get_tiny_kv_shared_sliding_config())
+
+    # Three more tokens after a prefill longer than the sliding window.
+    masks = model._create_masks(cur_len=3, device="cpu", pos_start=10, pos_end=13)
+    for mask in masks:
+        assert mask.shape == (3, 13)
+        # A slice of a square mask has the right shape but retains all 13 rows.
+        assert mask.untyped_storage().nbytes() == mask.numel() * mask.element_size()
+
+
 @torch.inference_mode()
-def test_gemma4_kvcache_matches_non_cached_model():
+@pytest.mark.parametrize("chunk_size", [1, 3])
+def test_gemma4_kvcache_matches_non_cached_model(chunk_size):
     nb_dir = Path(__file__).resolve().parents[1]
     ref_defs = import_definitions_from_notebook(nb_dir, "standalone-gemma4.ipynb")
     kv_defs = import_definitions_from_notebook(nb_dir, "standalone-gemma4-plus-kvcache.ipynb")
@@ -315,12 +329,12 @@ def test_gemma4_kvcache_matches_non_cached_model():
 
     torch.testing.assert_close(kv_model(x), expected, rtol=1e-5, atol=1e-5)
 
-    # Prefill (longer than the sliding window) plus token-by-token decoding
+    # Prefill (longer than the sliding window) plus single- or multi-token decoding
     cache = kv_defs.KVCache(n_layers=cfg["n_layers"])
     kv_model.reset_kv_cache()
     cached_logits = [kv_model(x[:, :10], cache=cache)]
-    for i in range(10, x.size(1)):
-        cached_logits.append(kv_model(x[:, i:i + 1], cache=cache))
+    for i in range(10, x.size(1), chunk_size):
+        cached_logits.append(kv_model(x[:, i:i + chunk_size], cache=cache))
     torch.testing.assert_close(torch.cat(cached_logits, dim=1), expected, rtol=1e-5, atol=1e-5)
 
 

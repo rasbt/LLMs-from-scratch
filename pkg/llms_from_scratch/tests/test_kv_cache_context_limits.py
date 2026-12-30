@@ -4,8 +4,9 @@ import pytest
 import torch
 
 from llms_from_scratch.kv_cache import gpt2, llama3, qwen3
-from llms_from_scratch.kv_cache.generate import generate_text_simple_stream
+from llms_from_scratch.kv_cache.generate import generate_text_simple, generate_text_simple_stream
 from llms_from_scratch.kv_cache_batched import qwen3 as qwen3_batched
+from llms_from_scratch.kv_cache_batched.generate import generate_text_simple as generate_batched
 
 
 @pytest.fixture(params=["gpt2", "llama3", "qwen3", "qwen3_moe", "qwen3_batched"])
@@ -115,3 +116,19 @@ def test_stream_preserves_grad_mode_between_tokens(model_setup):
             stream.close()
 
     assert forward_grad_modes == [False, False]
+
+
+def test_zero_token_budget_skips_prefill(model_setup):
+    model, _ = model_setup
+    prompt = torch.ones((2, 3), dtype=torch.long, device=model.tok_emb.weight.device)
+    calls = []
+
+    with model.register_forward_pre_hook(lambda *_: calls.append(True)):
+        if isinstance(model, qwen3_batched.Qwen3Model):
+            output = generate_batched(model, prompt, max_new_tokens=0)
+        else:
+            output = generate_text_simple(model, prompt, max_new_tokens=0)
+            assert list(generate_text_simple_stream(model, prompt, max_new_tokens=0)) == []
+
+    assert torch.equal(output, prompt)
+    assert calls == []

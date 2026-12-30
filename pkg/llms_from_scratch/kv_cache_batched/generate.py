@@ -9,6 +9,9 @@ import torch
 
 
 def generate_text_simple(model, idx, max_new_tokens, context_size=None, use_cache=True):
+    if max_new_tokens == 0:
+        return idx
+
     model.eval()
     ctx_len = context_size or model.cfg["context_length"]
     batch_size = idx.size(0)

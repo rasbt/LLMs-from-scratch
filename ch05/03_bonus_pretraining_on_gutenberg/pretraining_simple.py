@@ -141,7 +141,7 @@ def train_model_simple(model, optimizer, device, n_epochs,
                 print_eta(start_time, book_start_time, index, total_files)
 
     except KeyboardInterrupt:
-        file_name = output_dir / f"model_pg_{global_step}_interrupted.pth"
+        file_name = output_dir / f"model_pg_{global_step + 1}_interrupted.pth"
         torch.save(model.state_dict(), file_name)
         print(f"Saved {file_name}")
 

@@ -68,7 +68,9 @@ def find_near_duplicates(json_data, threshold=0.75, key="instruction"):
                 if len(item_i[key]) <= 1 or len(item_j[key]) <= 1:
                     continue
                 near_duplicates.append((item_i, item_j, cos_sim_matrix[i, j]))
-                if key in ("input", "output"):  # Don't remove duplicates based on the instruction
+                # Don't remove duplicates based on the instruction, and
+                # don't remove an entry because of one that is itself removed
+                if key in ("input", "output") and data_indices[i] not in indices_to_remove:
                     indices_to_remove.add(data_indices[j])  # Mark the second entry for removal
 
     # Remove the near-duplicate entries

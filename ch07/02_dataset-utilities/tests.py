@@ -40,6 +40,22 @@ def test_near_duplicates_with_empty_entries():
     assert filtered_json_data == json_data[:5]
 
 
+def test_entry_similar_only_to_a_removed_entry_is_kept():
+    module = load_find_near_duplicates_module()
+
+    # The 2nd entry is similar to both others, but the 1st and the 3rd are not similar
+    json_data = [
+        {"instruction": "A", "input": "", "output": "aaaa bbbb cccc"},
+        {"instruction": "B", "input": "", "output": "bbbb cccc dddd"},
+        {"instruction": "C", "input": "", "output": "cccc dddd eeee"},
+    ]
+
+    filtered_json_data, near_duplicates = module.find_near_duplicates(json_data, threshold=0.5, key="output")
+
+    assert [(a["instruction"], b["instruction"]) for a, b, _ in near_duplicates] == [("A", "B"), ("B", "C")]
+    assert filtered_json_data == [json_data[0], json_data[2]]
+
+
 def test_near_duplicates_with_all_entries_empty():
     module = load_find_near_duplicates_module()
 

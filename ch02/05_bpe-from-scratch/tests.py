@@ -95,7 +95,7 @@ def test_tokenizer_training(imported_module, verdict_file):
     assert not invalid_whitespace_tokens, "Training should not learn tokens with non-leading Ġ markers."
 
     token_ids = tokenizer.encode(input_text)
-    assert token_ids == [74, 361, 310, 109, 98, 420, 397, 100, 300, 428, 116, 121, 519, 699, 299, 808, 534], "Token IDs do not match expected output."
+    assert token_ids == [74, 361, 310, 109, 98, 114, 305, 272, 300, 97, 317, 121, 519, 699, 299, 808, 534], "Token IDs do not match expected output."
 
     assert tokenizer.decode(token_ids) == input_text, "Decoded text does not match the original input."
 
@@ -103,6 +103,20 @@ def test_tokenizer_training(imported_module, verdict_file):
     tokenizer2 = BPETokenizerSimple()
     tokenizer2.load_vocab_and_merges(vocab_path="vocab.json", bpe_merges_path="bpe_merges.txt")
     assert tokenizer2.decode(token_ids) == input_text, "Decoded text mismatch after reloading tokenizer."
+
+
+def test_trained_merges_apply_in_learned_order(imported_module):
+    BPETokenizerSimple = getattr(imported_module, "BPETokenizerSimple", None)
+    tokenizer = BPETokenizerSimple()
+    tokenizer.train("ab ab ab bc bc bc bc abc", vocab_size=260, allowed_special=set())
+
+    learned = [tokenizer.vocab[left] + "+" + tokenizer.vocab[right] for left, right in tokenizer.bpe_merges]
+    assert learned == ["b+c", "Ġ+bc", "a+b"]
+
+    # train() merged "b"+"c" before "a"+"b", so " abc" was learned as "Ġ", "a", "bc"
+    token_ids = tokenizer.encode(" abc")
+    assert [tokenizer.vocab[tid] for tid in token_ids] == ["Ġ", "a", "bc"]
+    assert tokenizer.decode(token_ids) == " abc"
 
 
 def test_gpt2_tokenizer_openai_simple(imported_module, gpt2_files):

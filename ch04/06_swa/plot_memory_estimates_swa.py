@@ -14,7 +14,7 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 
-from memory_estimator_swa import distribute_layers
+from memory_estimator_swa import distribute_layers, parse_ratio
 
 
 # Bytes per element
@@ -29,17 +29,6 @@ DTYPE_BYTES = {
 
 def convert_bytes_to_gb(n_bytes):
     return n_bytes / (1000.0 ** 3)
-
-
-def parse_ratio(ratio_str):
-    # "--swa_ratio a:b" means a SWA layers for every b full layers within a block
-    try:
-        a_str, b_str = ratio_str.split(":")
-        a, b = int(a_str), int(b_str)
-        assert a >= 0 and b >= 0 and (a + b) > 0
-        return a, b
-    except Exception:
-        raise ValueError("--swa_ratio must be in the form 'a:b' with nonnegative integers and a+b>0")
 
 
 def calc_kv_bytes_total_mha(batch, context_length, emb_dim, n_heads, n_layers, bytes_per_elem):

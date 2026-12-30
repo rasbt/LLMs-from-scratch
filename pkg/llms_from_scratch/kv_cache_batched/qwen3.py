@@ -65,13 +65,9 @@ class Qwen3Model(nn.Module):
             )
 
         if cache is not None:
-            full_mask = torch.triu(
-                torch.ones(max_len, max_len, device=device, dtype=torch.bool), diagonal=1
-            )
-            mask = torch.zeros(B, 1, num_tokens, max_len, device=device, dtype=torch.bool)
-            for i in range(B):
-                ps, pe = pos_start[i].item(), pos_end[i].item()
-                mask[i, 0] = full_mask[ps:pe, :pe]
+            query_positions = pos_start[:, None] + torch.arange(num_tokens, device=device)
+            key_positions = torch.arange(max_len, device=device)
+            mask = key_positions > query_positions[:, None, :, None]
         else:
             mask = torch.triu(
                 torch.ones(num_tokens, num_tokens, device=device, dtype=torch.bool), diagonal=1
@@ -204,8 +200,14 @@ class GroupedQueryAttention(nn.Module):
                 v_cat = torch.cat([prev_v, values[i:i+1]], dim=2)
             next_cache.append((k_cat, v_cat))
 
-        keys = torch.cat([k for k, _ in next_cache], dim=0)
-        values = torch.cat([v for _, v in next_cache], dim=0)
+        def pad_for_attention(tensor):
+            padding = mask.size(-1) - tensor.size(2)
+            if padding > 0:
+                return nn.functional.pad(tensor, (0, 0, 0, padding))
+            return tensor
+
+        keys = torch.cat([pad_for_attention(key) for key, _ in next_cache], dim=0)
+        values = torch.cat([pad_for_attention(value) for _, value in next_cache], dim=0)
 
         # Expand K and V to match number of heads
         keys = keys.repeat_interleave(self.group_size, dim=1)

@@ -72,6 +72,25 @@ def test_rejected_decode_preserves_cache_and_last_valid_position(model_setup):
 
 @torch.inference_mode()
 @pytest.mark.parametrize("model_setup", ["qwen3_batched"], indirect=True)
+def test_batched_decode_with_different_prefix_lengths(model_setup):
+    model, cache = model_setup
+    device = model.tok_emb.weight.device
+    tokens = torch.tensor([[1, 2, 3, 4, 5, 6], [7, 8, 9, 10, 11, 12]], device=device)
+    model(tokens[:, :3], cache=cache, start_pos=torch.zeros(2, dtype=torch.long, device=device))
+    for layer in range(model.cfg["n_layers"]):
+        cache.update(layer, 0, None)
+
+    positions = torch.tensor([0, 3], device=device)
+    for start, end in [(3, 5), (5, 6)]:
+        actual = model(tokens[:, start:end], cache=cache, start_pos=positions)
+        positions += end - start
+        for row, prefix_start in enumerate([3, 0]):
+            expected = model(tokens[row:row+1, prefix_start:end])
+            torch.testing.assert_close(actual[row], expected[0, start-prefix_start:], rtol=1e-5, atol=1e-5)
+
+
+@torch.inference_mode()
+@pytest.mark.parametrize("model_setup", ["qwen3_batched"], indirect=True)
 def test_batched_limit_checks_every_sample(model_setup):
     # A later batch item can exceed the limit even when the first one fits.
     model, cache = model_setup

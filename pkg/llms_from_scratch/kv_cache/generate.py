@@ -11,6 +11,9 @@ import torch
 
 
 def generate_text_simple(model, idx, max_new_tokens, context_size=None, use_cache=True):
+    if max_new_tokens == 0:
+        return idx
+
     model.eval()
     ctx_len = context_size or model.cfg["context_length"]
 
@@ -42,6 +45,9 @@ def generate_text_simple_stream(model, token_ids, max_new_tokens, eos_token_id=N
             "truncated; the model's configured context limit still applies.",
             stacklevel=2,
         )
+
+    if max_new_tokens == 0:
+        return
 
     model.eval()
 

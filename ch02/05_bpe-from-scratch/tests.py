@@ -247,6 +247,38 @@ def test_space_newline_space_patterns(imported_module, gpt2_files):
         assert tok.encode(s) == tik.encode(s), f"Mismatch vs tiktoken: {repr(s)}"
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "the 'subject.' Then",          # quote before a word
+        "x = 1\n\n\ny = 2",             # three newlines
+        "end.\n\n\n\nNext section",     # four newlines
+        "(see 'the docs')",
+    ],
+)
+def test_gpt2_pretokenization_matches_tiktoken(imported_module, gpt2_files, text):
+    tok = imported_module.BPETokenizerSimple()
+    tok.load_vocab_and_merges_from_openai(
+        vocab_path=gpt2_files["encoder.json"], bpe_merges_path=gpt2_files["vocab.bpe"]
+    )
+    tik = tiktoken.get_encoding("gpt2")
+
+    ids_ours = tok.encode(text)
+    assert ids_ours == tik.encode(text), f"Mismatch vs tiktoken for: {repr(text)}"
+    assert tok.decode(ids_ours) == text
+
+
+def test_gpt2_encode_matches_tiktoken_on_verdict(imported_module, gpt2_files, verdict_file):
+    tok = imported_module.BPETokenizerSimple()
+    tok.load_vocab_and_merges_from_openai(
+        vocab_path=gpt2_files["encoder.json"], bpe_merges_path=gpt2_files["vocab.bpe"]
+    )
+    with open(verdict_file, "r", encoding="utf-8") as f:
+        text = f.read()
+
+    assert tok.encode(text) == tiktoken.get_encoding("gpt2").encode(text)
+
+
 def test_multiple_leading_spaces_roundtrip(imported_module, gpt2_files):
     BPETokenizerSimple = getattr(imported_module, "BPETokenizerSimple", None)
     tok = BPETokenizerSimple()

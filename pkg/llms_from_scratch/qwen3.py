@@ -664,10 +664,14 @@ def download_from_huggingface(repo_id, filename, local_dir, revision="main"):
         print(f"Downloading {url} to {dest_path}...")
         response = requests.get(url, stream=True, timeout=60)
         response.raise_for_status()
-        with open(dest_path, "wb") as f:
+        # Use the final name only after the download finishes
+        # so that an incomplete file isn't reused in the next run
+        tmp_path = f"{dest_path}.part"
+        with open(tmp_path, "wb") as f:
             for chunk in response.iter_content(chunk_size=8192):
                 if chunk:
                     f.write(chunk)
+        os.replace(tmp_path, dest_path)
 
     return dest_path
 

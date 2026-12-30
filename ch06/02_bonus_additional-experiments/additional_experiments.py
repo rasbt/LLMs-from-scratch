@@ -687,7 +687,8 @@ if __name__ == "__main__":
         model, train_loader, val_loader, optimizer, device,
         num_epochs=args.num_epochs, eval_freq=50, eval_iter=5,
         max_steps=None, trainable_token_pos=args.trainable_token_pos,
-        accumulation_steps=args.accumulation_steps, average_embeddings=args.average_embeddings
+        accumulation_steps=args.accumulation_steps, ignore_index=args.ignore_index,
+        average_embeddings=args.average_embeddings
     )
 
     end_time = time.time()

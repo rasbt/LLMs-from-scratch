@@ -347,7 +347,7 @@ class Qwen3_5GatedDeltaNet(nn.Module):
         elif continue_from_cache:
             # Convolve the new tokens together with the last kernel_size - 1 cached inputs
             full_qkv = torch.cat([conv_state, mixed_qkv], dim=-1)
-            cache_params.conv_states[self.layer_idx] = full_qkv[..., -self.conv_kernel_size:]
+            cache_params.conv_states[self.layer_idx] = full_qkv[..., -self.conv_kernel_size:].clone()
             mixed_qkv = F.silu(F.conv1d(
                 full_qkv[..., -(seq_len + self.conv_kernel_size - 1):],
                 self.conv1d.weight,

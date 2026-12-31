@@ -79,11 +79,13 @@ class LinkValidationTests(unittest.TestCase):
         self.assertIsNone(error)
 
     def test_missing_local_link_reports_resolved_path(self) -> None:
-        source = Path("docs/README.md")
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "README.md"
+            missing = Path(directory) / "missing.md"
 
-        error = local_link_error(source, "missing.md")
+            error = local_link_error(source, "missing.md")
 
-        self.assertEqual(error, "No such file: docs/missing.md")
+        self.assertEqual(error, f"No such file: {missing}")
 
     def test_ignore_patterns_match_from_the_start(self) -> None:
         self.assertTrue(is_ignored("docs/draft.md", [r"docs/.*"]))

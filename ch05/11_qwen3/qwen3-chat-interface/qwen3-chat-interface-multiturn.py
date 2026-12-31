@@ -169,5 +169,9 @@ async def main(message: chainlit.Message):
     await out_msg.update()
 
     # 5) Update chat history
-    history.append({"role": "assistant", "content": out_msg.content})
+    # Same as in the official Qwen3 chat template, only keep the final answer without the thinking part
+    answer = out_msg.content
+    if "</think>" in answer:
+        answer = answer.split("</think>")[-1].lstrip("\n")
+    history.append({"role": "assistant", "content": answer})
     chainlit.user_session.set("history", history)

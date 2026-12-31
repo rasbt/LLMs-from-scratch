@@ -499,6 +499,8 @@ def test_gemma4_pretrained_e2b_it_checkpoint_generates_coherent_text():
     assert num_loaded == 601
 
     tokenizer = Tokenizer.from_file(str(tokenizer_path))
+    if hasattr(tokenizer, "compile"):
+        tokenizer = tokenizer.compile()
     prompt = "<bos><|turn>user\nWhat is the capital of France?<turn|>\n<|turn>model\n"
     token_ids = torch.tensor([tokenizer.encode(prompt).ids], dtype=torch.long)
 
@@ -536,6 +538,8 @@ def test_gemma4_plus_kvcache_pretrained_e2b_it_checkpoint_generates_coherent_tex
     assert num_loaded == 601
 
     tokenizer = Tokenizer.from_file(str(tokenizer_path))
+    if hasattr(tokenizer, "compile"):
+        tokenizer = tokenizer.compile()
     prompt = "<bos><|turn>user\nWhat is the capital of France?<turn|>\n<|turn>model\n"
     token_ids = torch.tensor([tokenizer.encode(prompt).ids], dtype=torch.long)
 

@@ -135,10 +135,15 @@ def _make_tokenizer_with_bos_post_processor(tmp_path):
     tok = Tokenizer(WordLevel(vocab, unk_token="<UNK>"))
     tok.pre_tokenizer = Whitespace()
     tok.add_special_tokens(specials)
-    tok.post_processor = TemplateProcessing(
-        single="<BOS_TOKEN> $A",
-        special_tokens=[("<BOS_TOKEN>", vocab["<BOS_TOKEN>"])],
-    )
+    if hasattr(tok, "compile"):
+        tok.post_processor = TemplateProcessing(
+            single=[{"ids": [vocab["<BOS_TOKEN>"]]}, {"seq": "A"}],
+        )
+    else:
+        tok.post_processor = TemplateProcessing(
+            single="<BOS_TOKEN> $A",
+            special_tokens=[("<BOS_TOKEN>", vocab["<BOS_TOKEN>"])],
+        )
     path = tmp_path / "tokenizer.json"
     tok.save(str(path))
     return path

@@ -334,7 +334,7 @@ if __name__ == "__main__":
 
     elif args.model == "deberta-v3-base":
         model = AutoModelForSequenceClassification.from_pretrained(
-            "microsoft/deberta-v3-base", num_labels=2
+            "microsoft/deberta-v3-base", num_labels=2, torch_dtype=torch.float32
         )
         model.classifier = torch.nn.Linear(in_features=768, out_features=2)
         for param in model.parameters():

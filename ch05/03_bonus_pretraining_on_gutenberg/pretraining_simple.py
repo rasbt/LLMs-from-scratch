@@ -138,7 +138,9 @@ def train_model_simple(model, optimizer, device, n_epochs,
                         torch.save(model.state_dict(), file_name)
                         print(f"Saved {file_name}")
 
-                print_eta(start_time, book_start_time, index, total_files)
+                # total_elapsed_time spans all epochs, so count the books across epochs, too
+                books_processed = epoch * total_files + index
+                print_eta(start_time, book_start_time, books_processed, n_epochs * total_files)
 
     except KeyboardInterrupt:
         file_name = output_dir / f"model_pg_{global_step}_interrupted.pth"

@@ -40,6 +40,27 @@ def test_near_duplicates_with_empty_entries():
     assert filtered_json_data == json_data[:5]
 
 
+def test_near_duplicates_with_only_punctuation():
+    module = load_find_near_duplicates_module()
+    json_data = [{"input": "!!!"}, {"input": "..."}]
+
+    filtered_json_data, near_duplicates = module.find_near_duplicates(json_data, key="input")
+
+    assert near_duplicates == []
+    assert filtered_json_data == json_data
+
+
+def test_near_duplicates_ignore_whitespace_after_preprocessing():
+    module = load_find_near_duplicates_module()
+    json_data = [{"input": "! ?"}, {"input": "Hello!"}, {"input": "? !"}, {"input": "hello"}]
+
+    filtered_json_data, near_duplicates = module.find_near_duplicates(json_data, key="input")
+
+    assert len(near_duplicates) == 1
+    assert near_duplicates[0][:2] == (json_data[1], json_data[3])
+    assert filtered_json_data == json_data[:3]
+
+
 def test_near_duplicates_with_all_entries_empty():
     module = load_find_near_duplicates_module()
 

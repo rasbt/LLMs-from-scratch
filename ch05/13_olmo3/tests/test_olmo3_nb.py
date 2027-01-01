@@ -6,6 +6,7 @@
 import importlib
 from pathlib import Path
 
+import nbformat
 import pytest
 import torch
 
@@ -211,3 +212,24 @@ def test_olmo3_yarn_sliding_equivalence_with_transformers(import_notebook_defs):
     ours_logits = model(x)
     theirs_logits = hf_model(x).logits
     torch.testing.assert_close(ours_logits, theirs_logits, rtol=1e-5, atol=1e-5)
+
+
+@pytest.mark.parametrize("use_model", ["Olmo-3-7B-Think", "Olmo-3-32B-Think"])
+@pytest.mark.parametrize("nb_name", ["standalone-olmo3.ipynb", "standalone-olmo3-plus-kv-cache.ipynb"])
+def test_olmo3_notebook_configs(nb_name, use_model):
+    nb_path = Path(__file__).resolve().parents[1] / nb_name
+    nb = nbformat.read(nb_path, as_version=4)
+    config_cell = next(c.source for c in nb.cells if c.cell_type == "code" and "OLMO3_CONFIG_32B = {" in c.source)
+    scope = {"torch": torch, "USE_MODEL": use_model}
+    exec(config_cell, scope)
+    cfg = scope["OLMO3_CONFIG"]
+
+    # The meta device builds the full-size model without allocating its weights
+    with torch.device("meta"):
+        model = import_definitions_from_notebook(nb_path).Olmo3Model(cfg)
+
+    assert len(model.blocks) == cfg["n_layers"]
+    # Every 4th layer uses full attention, as in the official Olmo 3 configs
+    assert [b.attn_type for b in model.blocks] == [
+        "full_attention" if (i + 1) % 4 == 0 else "sliding_attention" for i in range(cfg["n_layers"])
+    ]

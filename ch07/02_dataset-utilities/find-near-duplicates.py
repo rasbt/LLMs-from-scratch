@@ -41,11 +41,18 @@ def preprocess_text(text):
 def find_near_duplicates(json_data, threshold=0.75, key="instruction"):
     """The higher the threshold, the more similar the texts have to be to match"""
 
-    # Extract instructions
-    # (entries with an empty value are skipped, so we keep track of the original
-    # indices to map the rows of the similarity matrix back to json_data)
-    data_indices = [index for index, item in enumerate(json_data) if item[key]]
-    text = [preprocess_text(json_data[index][key]) for index in data_indices]
+    # Skip values that are blank after removing punctuation and keep the
+    # original indices to map similarity matrix rows back to json_data.
+    data_indices = []
+    text = []
+    for index, item in enumerate(json_data):
+        if not item[key]:
+            continue
+        cleaned = preprocess_text(item[key])
+        if cleaned.strip():
+            data_indices.append(index)
+            text.append(cleaned)
+
     near_duplicates = []
     indices_to_remove = set()
 

@@ -143,7 +143,7 @@ if __name__ == "__main__":
         json_data = example_data
 
     else:
-        with open(args.json_file, "r") as file:
+        with open(args.json_file, "r", encoding="utf-8") as file:
             json_data = json.load(file)
 
     json_data = find_print_and_remove_near_duplicates(

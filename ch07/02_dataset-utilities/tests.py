@@ -6,6 +6,9 @@
 # File for internal use (unit tests)
 
 import importlib.util
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 
@@ -52,3 +55,17 @@ def test_near_duplicates_with_all_entries_empty():
 
     assert near_duplicates == []
     assert filtered_json_data == json_data
+
+
+def test_script_reads_example_data_if_default_encoding_is_not_utf8():
+    # With UTF-8 mode off, open() uses the locale encoding: the code page on Windows, ASCII in the C locale
+    result = subprocess.run(
+        [sys.executable, "find-near-duplicates.py", "--json_file", "instruction-examples.json"],
+        cwd=Path(__file__).resolve().parent,
+        env={**os.environ, "LC_ALL": "C", "PYTHONUTF8": "0"},
+        capture_output=True,
+        text=True
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert "Duplicate pair found" in result.stdout

@@ -77,6 +77,7 @@ jobs:
         run: |
           source .venv/bin/activate
           pytest ch02/05_bpe-from-scratch/tests.py
+          pytest ch04/02_performance-analysis/tests.py
           pytest ch06/02_bonus_additional-experiments/tests.py
           pytest ch07/02_dataset-utilities/tests.py
           pytest ch07/04_preference-tuning-with-dpo/tests.py
